@@ -108,11 +108,7 @@ impl Server {
             return;
         }
 
-        let cut = self
-            .cuts_left
-            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
-            .is_ok()
-            && end - start > self.cut_after;
+        let cut = end - start > self.cut_after && take_one(&self.cuts_left);
         let stop = if cut { start + self.cut_after } else { end };
         for chunk in body[start..stop].chunks(16 * 1024) {
             if sock.write_all(chunk).await.is_err() {
@@ -125,6 +121,18 @@ impl Server {
         }
         // dropping the socket here closes it, early if `cut`
     }
+}
+
+/// Decrement the counter if it is above zero; returns whether it did.
+fn take_one(counter: &AtomicUsize) -> bool {
+    let mut n = counter.load(Ordering::SeqCst);
+    while n > 0 {
+        match counter.compare_exchange(n, n - 1, Ordering::SeqCst, Ordering::SeqCst) {
+            Ok(_) => return true,
+            Err(actual) => n = actual,
+        }
+    }
+    false
 }
 
 fn body(len: usize, seed: u64) -> Vec<u8> {
