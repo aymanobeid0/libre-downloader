@@ -8,7 +8,7 @@ use ld_protocol::local;
 use serde::Serialize;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, WindowEvent, Wry};
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent, Wry};
 
 #[derive(Serialize)]
 struct Connection {
@@ -55,6 +55,35 @@ fn connect_daemon() -> anyhow::Result<Connection> {
     })
 }
 
+/// Open (or bring forward) the small window for one download.
+#[tauri::command]
+fn open_download_window(app: AppHandle, id: i64) -> Result<(), String> {
+    show_download(&app, id).map_err(|e| e.to_string())
+}
+
+fn show_download(app: &AppHandle, id: i64) -> tauri::Result<()> {
+    let label = format!("dl-{id}");
+    if let Some(w) = app.get_webview_window(&label) {
+        let _ = w.unminimize();
+        w.show()?;
+        return w.set_focus();
+    }
+    let w = WebviewWindowBuilder::new(app, label, WebviewUrl::App(format!("index.html#/download/{id}").into()))
+        .title("Libre Downloader")
+        .inner_size(580.0, 340.0)
+        .min_inner_size(460.0, 320.0)
+        .center()
+        .always_on_top(false)
+        .build()?;
+    w.set_focus()
+}
+
+/// `--show-download <id>` from the browser helper: the download it just added.
+fn download_arg(args: &[String]) -> Option<i64> {
+    let i = args.iter().position(|a| a == "--show-download")?;
+    args.get(i + 1)?.parse().ok()
+}
+
 fn show_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
@@ -66,10 +95,23 @@ fn show_main(app: &AppHandle) {
 pub fn run() {
     tauri::Builder::default()
         // A second launch brings the running window forward instead.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
+        .plugin(tauri_plugin_single_instance::init(
+            |app, args, _cwd| match download_arg(&args) {
+                Some(id) => {
+                    let _ = show_download(app, id);
+                }
+                None => show_main(app),
+            },
+        ))
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![connection, set_language])
+        .invoke_handler(tauri::generate_handler![connection, set_language, open_download_window])
         .setup(|app| {
+            // Started by the browser for one download: show just its window.
+            let args: Vec<String> = std::env::args().collect();
+            match download_arg(&args) {
+                Some(id) => show_download(app.handle(), id)?,
+                None => show_main(app.handle()),
+            }
             let [l_show, l_quit, l_stop] = tray_labels("ar");
             let show = MenuItem::with_id(app, "show", l_show, true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", l_quit, true, None::<&str>)?;
@@ -112,7 +154,10 @@ pub fn run() {
         })
         // Closing the window hides it to the tray; downloads keep going.
         .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { api, .. } = event {
+            // Closing the main window hides it to the tray; download windows really close.
+            if let WindowEvent::CloseRequested { api, .. } = event
+                && window.label() == "main"
+            {
                 api.prevent_close();
                 let _ = window.hide();
             }

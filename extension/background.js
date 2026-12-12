@@ -53,8 +53,8 @@ async function take(item) {
   await chrome.downloads.cancel(item.id).catch(() => {});
   await chrome.downloads.erase({ id: item.id }).catch(() => {});
   try {
-    const r = await handOver(url, { referrer: item.referrer, fileName: baseName(item.filename) });
-    notify(t("sentTitle"), r.file_name || baseName(item.filename) || url);
+    // The app opens a window for the download, so no notification on success.
+    await handOver(url, { referrer: item.referrer, fileName: baseName(item.filename) });
   } catch (e) {
     // Never lose a download: give it back to the browser.
     giveBack.add(url);
@@ -92,8 +92,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   const url = info.linkUrl || info.srcUrl;
   if (!url) return;
   try {
-    const r = await handOver(url, { referrer: info.pageUrl || tab?.url });
-    notify(t("sentTitle"), r.file_name || url);
+    await handOver(url, { referrer: info.pageUrl || tab?.url });
   } catch (e) {
     notify(t("failedTitle"), e.message);
   }

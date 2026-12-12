@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
 import { DOWNLOADS_KEY } from "../lib/events";
 import { useUi } from "../lib/store";
+import { openDownloadWindow } from "../lib/windows";
 
 export function AddDialog() {
   const { t } = useTranslation();
@@ -57,6 +58,8 @@ export function AddDialog() {
       }
       await qc.invalidateQueries({ queryKey: DOWNLOADS_KEY });
       if (last) select(last.id);
+      // One link: show its own progress window, like a browser hand-over.
+      if (last && list.length === 1 && !paused) openDownloadWindow(last.id);
       close();
     } catch (err) {
       setError(String((err as Error).message ?? err));

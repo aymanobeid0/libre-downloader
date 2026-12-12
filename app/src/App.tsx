@@ -6,6 +6,7 @@ import { TopBar } from "./components/TopBar";
 import { useDaemonEvents } from "./lib/events";
 import { DownloadsPage } from "./pages/DownloadsPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { DownloadWindow } from "./pages/DownloadWindow";
 
 function Shell() {
   useDaemonEvents();
@@ -31,6 +32,8 @@ const router = createHashRouter([
       { path: "/settings", element: <SettingsPage /> },
     ],
   },
+  // A window of its own for one download (no shell around it).
+  { path: "/download/:id", element: <DownloadWindow /> },
 ]);
 
 export default function App() {

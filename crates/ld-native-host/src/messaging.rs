@@ -166,6 +166,8 @@ fn add(a: &AddFromBrowser, data: &DataDir) -> Result<Reply> {
         bail!("{msg}");
     }
     let d: Download = res.json()?;
+    // Show the download's own window (starts the app if it isn't running).
+    let _ = local::spawn_sibling("LibreDownloader", "LD_APP", &["--show-download", &d.id.to_string()]);
     Ok(Reply {
         ok: true,
         id: Some(d.id),

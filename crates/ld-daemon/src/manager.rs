@@ -329,7 +329,10 @@ impl Manager {
             ..Default::default()
         };
         let target = match &d.file_name {
-            Some(name) => Target::File(PathBuf::from(&d.save_dir).join(name)),
+            Some(name) => Target::Named {
+                dir: PathBuf::from(&d.save_dir),
+                name: name.clone(),
+            },
             None => Target::Dir(PathBuf::from(&d.save_dir)),
         };
         self.store.set_status(id, DownloadStatus::Running, None).await?;
