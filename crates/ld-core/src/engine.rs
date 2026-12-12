@@ -6,7 +6,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow, bail};
@@ -19,6 +19,7 @@ use tokio::task::JoinSet;
 use tracing::{debug, info, warn};
 
 use crate::probe::{self, RemoteInfo, content_range_start};
+use crate::ratelimit::RateLimiter;
 use crate::state::{DownloadState, STATE_VERSION};
 
 /// Bytes collected from the network before each write to disk.
@@ -46,6 +47,9 @@ pub struct DownloadOptions {
     pub headers: Vec<(String, String)>,
     pub user_agent: String,
     pub connect_timeout: Duration,
+    /// Speed limits applied to every received chunk (e.g. this download's own
+    /// limit and the global one). Their rates can change while running.
+    pub limiters: Vec<Arc<RateLimiter>>,
     /// Abort a connection that receives nothing for this long.
     pub read_timeout: Duration,
 }
@@ -63,6 +67,7 @@ impl Default for DownloadOptions {
             headers: Vec::new(),
             user_agent: concat!("LibreDownloader/", env!("CARGO_PKG_VERSION")).into(),
             connect_timeout: Duration::from_secs(20),
+            limiters: Vec::new(),
             read_timeout: Duration::from_secs(30),
         }
     }
@@ -84,6 +89,7 @@ pub struct Progress {
     downloaded: AtomicU64,
     connections: AtomicUsize,
     resumed_from: AtomicU64,
+    output: OnceLock<PathBuf>,
 }
 
 impl Progress {
@@ -104,6 +110,10 @@ impl Progress {
     /// Bytes that were already on disk when this run started.
     pub fn resumed_from(&self) -> u64 {
         self.resumed_from.load(Ordering::Relaxed)
+    }
+    /// Final file path, known once the server has been asked for the name.
+    pub fn output_path(&self) -> Option<&Path> {
+        self.output.get().map(PathBuf::as_path)
     }
 }
 
@@ -167,6 +177,7 @@ impl Downloader {
             "probed"
         );
         let paths = self.resolve_paths(&target, &remote)?;
+        let _ = progress.output.set(paths.output.clone());
         if let Some(parent) = paths.output.parent().filter(|p| !p.as_os_str().is_empty()) {
             tokio::fs::create_dir_all(parent).await?;
         }
@@ -393,6 +404,7 @@ impl Downloader {
         let mut written = 0u64;
         while let Some(chunk) = stream.next().await {
             let chunk = chunk.map_err(retry)?;
+            throttle(&self.opts.limiters, chunk.len()).await;
             file.write_all(&chunk).await.map_err(fatal)?;
             written += chunk.len() as u64;
             progress.downloaded.store(written, Ordering::Relaxed);
@@ -584,6 +596,7 @@ async fn fetch_segment(shared: &Shared, idx: usize) -> Result<(), SegmentError> 
                 return Err(retry(e));
             }
         };
+        throttle(&shared.opts.limiters, chunk.len()).await;
         buf.extend_from_slice(&chunk);
         // Flush when the buffer is full, and at least a few times a second on
         // slow links so a pause or crash loses little.
@@ -620,6 +633,12 @@ async fn flush(
     }
     buf.clear();
     Ok(*write_pos < end)
+}
+
+async fn throttle(limiters: &[Arc<RateLimiter>], n: usize) {
+    for l in limiters {
+        l.acquire(n).await;
+    }
 }
 
 pub async fn sha256_file(path: &Path) -> Result<String> {

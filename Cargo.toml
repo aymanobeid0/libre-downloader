@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/ld-core", "crates/ld-cli"]
+members = ["crates/ld-core", "crates/ld-cli", "crates/ld-protocol", "crates/ld-store", "crates/ld-daemon"]
 
 [workspace.package]
 version = "0.1.0"
@@ -11,6 +11,8 @@ rust-version = "1.88"
 
 [workspace.dependencies]
 ld-core = { path = "crates/ld-core" }
+ld-protocol = { path = "crates/ld-protocol" }
+ld-store = { path = "crates/ld-store" }
 anyhow = "1"
 thiserror = "2"
 tokio = { version = "1", features = ["full"] }
@@ -25,6 +27,12 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 clap = { version = "4", features = ["derive"] }
 indicatif = "0.18"
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite-bundled", "migrate", "macros"] }
+axum = { version = "0.8", features = ["ws"] }
+toml = "1"
+dirs = "7"
+getrandom = "0.4"
+tempfile = "3"
 
 [profile.release]
 lto = "thin"
