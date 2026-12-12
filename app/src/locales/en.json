@@ -1,6 +1,13 @@
 {
-  "app": { "name": "Libre Downloader" },
-  "top": { "add": "Add URL", "pauseAll": "Pause all", "resumeAll": "Resume all", "lang": "العربية" },
+  "app": {
+    "name": "Libre Downloader"
+  },
+  "top": {
+    "add": "Add URL",
+    "pauseAll": "Pause all",
+    "resumeAll": "Resume all",
+    "lang": "العربية"
+  },
   "nav": {
     "states": "Downloads",
     "all": "All",
@@ -86,5 +93,13 @@
     "online": "Service connected",
     "offline": "Service not running",
     "connecting": "Connecting…"
+  },
+  "theme": {
+    "theme": "Appearance",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "Same as system",
+    "toLight": "Switch to light mode",
+    "toDark": "Switch to dark mode"
   }
 }

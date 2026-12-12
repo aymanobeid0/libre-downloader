@@ -2,11 +2,13 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
+import { useTheme, type ThemePref } from "../lib/theme";
 import type { Settings } from "../lib/types";
 
 export function SettingsPage() {
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
+  const theme = useTheme();
   const { data } = useQuery({ queryKey: ["settings"], queryFn: api.settings });
   const [form, setForm] = useState<Settings | null>(null);
   const [status, setStatus] = useState<string | null>(null);
@@ -70,6 +72,14 @@ export function SettingsPage() {
         <select value={i18n.language} onChange={(e) => i18n.changeLanguage(e.target.value)}>
           <option value="ar">العربية</option>
           <option value="en">English</option>
+        </select>
+      </label>
+      <label>
+        {t("theme.theme")}
+        <select value={theme.pref} onChange={(e) => theme.setPref(e.target.value as ThemePref)}>
+          <option value="system">{t("theme.system")}</option>
+          <option value="light">{t("theme.light")}</option>
+          <option value="dark">{t("theme.dark")}</option>
         </select>
       </label>
       <p className="muted">{t("settings.port", { port: form.port })}</p>

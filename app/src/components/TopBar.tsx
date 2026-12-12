@@ -1,6 +1,7 @@
 import { NavLink } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Icon } from "./icons";
+import { isDark, useTheme } from "../lib/theme";
 import { api } from "../lib/api";
 import { useDownloads } from "../lib/hooks";
 import { useUi } from "../lib/store";
@@ -8,6 +9,8 @@ import { useUi } from "../lib/store";
 export function TopBar() {
   const { t, i18n } = useTranslation();
   const setAddOpen = useUi((s) => s.setAddOpen);
+  const { pref, setPref } = useTheme();
+  const dark = pref === "dark" || (pref === "system" && isDark());
   const { data = [] } = useDownloads();
   const active = data.filter((d) => d.status === "running" || d.status === "queued");
   const stopped = data.filter((d) => d.status === "paused" || d.status === "failed");
@@ -31,6 +34,14 @@ export function TopBar() {
         )}
         <button className="ghost" onClick={() => i18n.changeLanguage(i18n.language === "ar" ? "en" : "ar")}>
           {t("top.lang")}
+        </button>
+        <button
+          className="icon-btn"
+          title={t(dark ? "theme.toLight" : "theme.toDark")}
+          aria-label={t(dark ? "theme.toLight" : "theme.toDark")}
+          onClick={() => setPref(dark ? "light" : "dark")}
+        >
+          <Icon name={dark ? "sun" : "moon"} />
         </button>
         <NavLink to="/settings" className="icon-btn" title={t("nav.settings")} aria-label={t("nav.settings")}>
           <Icon name="settings" />

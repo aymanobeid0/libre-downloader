@@ -12,24 +12,23 @@
   --muted: #6b7580;
   --hover: #eef1f3;
   --radius: 8px;
-  color-scheme: light dark;
+  color-scheme: light;
   font-family: "Segoe UI", "Noto Sans Arabic", "Noto Sans", system-ui, sans-serif;
   font-size: 14px;
   color: var(--text);
   background: var(--bg);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --accent: #2bc39b;
-    --accent-soft: #2bc39b26;
-    --bg: #15181c;
-    --panel: #1d2126;
-    --line: #2c3238;
-    --text: #e4e8ec;
-    --muted: #8d97a1;
-    --hover: #262b31;
-  }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --accent: #2bc39b;
+  --accent-soft: #2bc39b26;
+  --bg: #15181c;
+  --panel: #1d2126;
+  --line: #2c3238;
+  --text: #e4e8ec;
+  --muted: #8d97a1;
+  --hover: #262b31;
 }
 
 * {
@@ -225,6 +224,9 @@ button:focus-visible {
 }
 
 .icon-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
   display: grid;
   place-items: center;
   inline-size: 32px;

@@ -1,6 +1,13 @@
 {
-  "app": { "name": "Libre Downloader" },
-  "top": { "add": "إضافة رابط", "pauseAll": "إيقاف الكل", "resumeAll": "استئناف الكل", "lang": "English" },
+  "app": {
+    "name": "Libre Downloader"
+  },
+  "top": {
+    "add": "إضافة رابط",
+    "pauseAll": "إيقاف الكل",
+    "resumeAll": "استئناف الكل",
+    "lang": "English"
+  },
   "nav": {
     "states": "التحميلات",
     "all": "الكل",
@@ -86,5 +93,13 @@
     "online": "الخدمة متصلة",
     "offline": "الخدمة مش شغّالة",
     "connecting": "عم يتصل…"
+  },
+  "theme": {
+    "theme": "المظهر",
+    "light": "نهاري",
+    "dark": "ليلي",
+    "system": "حسب النظام",
+    "toLight": "التبديل للوضع النهاري",
+    "toDark": "التبديل للوضع الليلي"
   }
 }
