@@ -1,0 +1,60 @@
+{
+  "extName": {
+    "message": "Libre Downloader"
+  },
+  "extDescription": {
+    "message": "بيبعت التحميلات لبرنامج Libre Downloader: أسرع، بيكمل بعد الانقطاع، وبعدة اتصالات."
+  },
+  "menuDownload": {
+    "message": "تحميل بـ Libre Downloader"
+  },
+  "sentTitle": {
+    "message": "انبعت لـ Libre Downloader"
+  },
+  "failedTitle": {
+    "message": "ما قدرنا نبعت لـ Libre Downloader"
+  },
+  "errNoHost": {
+    "message": "برنامج Libre Downloader مش مجهّز على هالجهاز. المتصفح رح يحمّل الملف بداله."
+  },
+  "badgeOff": {
+    "message": "متوقف"
+  },
+  "statusChecking": {
+    "message": "عم نتحقق…"
+  },
+  "statusOk": {
+    "message": "متصل بـ Libre Downloader"
+  },
+  "statusIdle": {
+    "message": "جاهز (البرنامج بيشتغل مع أول تحميل)"
+  },
+  "statusMissing": {
+    "message": "ما لقينا برنامج Libre Downloader"
+  },
+  "helpInstall": {
+    "message": "افتح برنامج Libre Downloader مرة وحدة، أو شغّل الأمر “ld-native-host install” من مجلده، وبعدين افتح هالنافذة من جديد."
+  },
+  "captureLabel": {
+    "message": "التقاط التحميلات من المتصفح"
+  },
+  "minSizeLabel": {
+    "message": "بس الملفات الأكبر من (ميغابايت)"
+  },
+  "extsLabel": {
+    "message": "أنواع الملفات اللي بتنلقط"
+  },
+  "openApp": {
+    "message": "افتح Libre Downloader"
+  },
+  "resetDefaults": {
+    "message": "إرجاع الافتراضي"
+  },
+  "hintMenu": {
+    "message": "نصيحة: كبسة يمين على أي رابط واختار «تحميل بـ Libre Downloader»."
+  },
+  "langCode": {
+    "message": "ar",
+    "description": "Language code of this translation; not shown"
+  }
+}

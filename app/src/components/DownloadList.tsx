@@ -4,6 +4,7 @@ import { useUi } from "../lib/store";
 import type { Download } from "../lib/types";
 import { categoryOf } from "../lib/categories";
 import { Icon } from "./icons";
+import { openDownloadWindow } from "../lib/windows";
 
 export function DownloadList({ items }: { items: Download[] }) {
   const { t } = useTranslation();
@@ -36,6 +37,7 @@ export function DownloadList({ items }: { items: Download[] }) {
             role="row"
             className={`row${selectedId === d.id ? " selected" : ""}`}
             onClick={() => select(d.id)}
+            onDoubleClick={() => openDownloadWindow(d.id)}
           >
             <span className="name" title={displayName(d)}>
               <span className={`file-icon tint-${categoryOf(displayName(d))}`}>

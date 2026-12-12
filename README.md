@@ -30,9 +30,9 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Status · الحالة
 
-Phase 3: the desktop app (Tauri + React, Arabic/English with RTL) on top of
-the background service (`ld-daemon`), plus the `ld` command-line client.
-The browser extension comes next.
+Phase 4: the browser extension (Chrome, Edge, Brave) hands downloads to the
+desktop app (Tauri + React, Arabic/English with RTL), which runs on the
+background service (`ld-daemon`). Also the `ld` command-line client.
 
 ## Try it · جرّبه
 
@@ -80,6 +80,19 @@ To work on the UI in a browser instead, run the daemon with
 `LD_DEV_ORIGIN=http://localhost:1420` and start `npm run dev` with
 `VITE_LD_TOKEN=<contents of the api-token file>`.
 
+### Browser extension · إضافة المتصفح
+
+1. Put `ld-native-host` next to `ld-daemon` and run `ld-native-host install` once
+   (the desktop app also does this every time it starts).
+2. Open `chrome://extensions` (or `edge://extensions`), turn on Developer mode,
+   click "Load unpacked" and pick the `extension/` folder.
+
+Downloads of the listed file types (default: archives, programs, video, audio,
+PDF; over 1 MB) go to Libre Downloader with the page's cookies and referer, so
+links that need a sign-in still work. Right-click a link for
+"Download with Libre Downloader". If the app can't take a download, the browser
+downloads it as usual. Rules test: `node extension/tests/rules.test.mjs`.
+
 ## Repository layout
 
 | Path | What |
@@ -89,6 +102,8 @@ To work on the UI in a browser instead, run the daemon with
 | `crates/ld-store` | SQLite storage (`library.db`) |
 | `crates/ld-daemon` | Background service: queue, priorities, speed limits, REST + WebSocket API |
 | `crates/ld-cli` | `ld` command-line client |
+| `crates/ld-native-host` | Native messaging host: browser extension → daemon; registers itself with the browsers |
+| `extension/` | Browser extension (Manifest V3) |
 | `app/` | Desktop app: React UI (`src/`) and Tauri shell (`src-tauri/`, its own Cargo workspace) |
 | `docs/` | Architecture document |
 

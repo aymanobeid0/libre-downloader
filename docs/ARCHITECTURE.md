@@ -222,7 +222,7 @@ CREATE TABLE request_headers (download_id INTEGER REFERENCES downloads(id) ON DE
 
 1. المتصفح بيبدأ تحميل، والإضافة بتلتقطه عبر `chrome.downloads.onDeterminingFilename` (Chrome/Edge) أو `downloads.onCreated` (Firefox)، أو المستخدم بيختار "تحميل بـ Libre Downloader" من قائمة الزر اليمين.
 2. الإضافة بتلغي تحميل المتصفح وبتبعت للـ native host: الرابط، الـ referer، الكوكيز الخاصة بهالموقع، والـ User-Agent.
-3. الـ native host هو ملف تنفيذي صغير (`ld-daemon --native-host`) بيقرأ رسائل JSON من stdin وبيمرّرها للخدمة عبر الـ API المحلي.
+3. الـ native host هو ملف تنفيذي صغير منفصل (`ld-native-host`، لأن المتصفح ما بيقدر يمرّر خيارات للبرنامج) بيقرأ رسائل JSON من stdin وبيمرّرها للخدمة عبر الـ API المحلي، وبيشغّل الخدمة إذا كانت مسكّرة.
 4. الخدمة بتضيف التحميل، والواجهة بتطلع نافذة تأكيد صغيرة (مكان الحفظ والاسم) حسب الإعدادات.
 
 **قواعد الالتقاط**: حسب امتداد الملف (zip، exe، iso، mp4…) وحد أدنى للحجم، وزر لإيقاف الالتقاط مؤقتاً، وضغطة Alt بتعدّي التحميل للمتصفح.

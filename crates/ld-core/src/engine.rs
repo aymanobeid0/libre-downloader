@@ -80,6 +80,9 @@ pub enum Target {
     File(PathBuf),
     /// A directory; the file name comes from the server or the URL.
     Dir(PathBuf),
+    /// A directory and a preferred name (e.g. the browser's). Like `Dir`, an
+    /// existing file of that name is kept and "name (1).ext" is used instead.
+    Named { dir: PathBuf, name: String },
 }
 
 /// Live progress, safe to read from another task (UI, progress bar).
@@ -225,21 +228,8 @@ impl Downloader {
                 }
                 Ok(paths)
             }
-            Target::Dir(dir) => {
-                let first = Paths::for_output(dir.join(&remote.filename));
-                if first.state.exists() || (!first.output.exists() && !first.part.exists()) {
-                    return Ok(first);
-                }
-                // Pick "name (1).ext", "name (2).ext"... like browsers do.
-                let (stem, ext) = split_ext(&remote.filename);
-                for n in 1.. {
-                    let p = Paths::for_output(dir.join(format!("{stem} ({n}){ext}")));
-                    if p.state.exists() || (!p.output.exists() && !p.part.exists()) {
-                        return Ok(p);
-                    }
-                }
-                unreachable!()
-            }
+            Target::Dir(dir) => Ok(unique_in(dir, &remote.filename)),
+            Target::Named { dir, name } => Ok(unique_in(dir, name)),
         }
     }
 
@@ -685,6 +675,21 @@ async fn rename_with_retry(from: &Path, to: &Path) -> Result<()> {
 
 /// Split "name.ext" so a counter goes before the extension. Keeps compound
 /// archive extensions together: "a.tar.gz" -> ("a", ".tar.gz").
+/// `dir/name`, or "name (1).ext", "name (2).ext"... (like browsers) when that
+/// file already exists. A path with saved progress is ours to resume.
+fn unique_in(dir: &Path, name: &str) -> Paths {
+    let free = |p: &Paths| p.state.exists() || (!p.output.exists() && !p.part.exists());
+    let first = Paths::for_output(dir.join(name));
+    if free(&first) {
+        return first;
+    }
+    let (stem, ext) = split_ext(name);
+    (1..)
+        .map(|n| Paths::for_output(dir.join(format!("{stem} ({n}){ext}"))))
+        .find(free)
+        .expect("some numbered name is free")
+}
+
 fn split_ext(name: &str) -> (&str, &str) {
     let lower = name.to_ascii_lowercase();
     for compound in [".tar.gz", ".tar.xz", ".tar.bz2", ".tar.zst"] {

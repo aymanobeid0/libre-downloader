@@ -409,3 +409,22 @@ async fn speed_limit_is_respected() {
     assert!(e >= Duration::from_millis(800), "too fast for the limit: {e:?}");
     assert_eq!(std::fs::read(&out).unwrap(), data);
 }
+
+#[tokio::test]
+async fn named_target_keeps_an_existing_file_and_numbers_the_new_one() {
+    let data = body(200_000, 9);
+    let (_srv, url) = Server::new(data.clone()).start().await;
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("setup.tar.gz"), b"old").unwrap();
+    let target = || Target::Named {
+        dir: dir.path().into(),
+        name: "setup.tar.gz".into(),
+    };
+    let dl = Downloader::new(fast_opts()).unwrap();
+    let first = dl.download(&url, target(), Progress::new()).await.unwrap();
+    assert_eq!(first, dir.path().join("setup (1).tar.gz"));
+    let second = dl.download(&url, target(), Progress::new()).await.unwrap();
+    assert_eq!(second, dir.path().join("setup (2).tar.gz"));
+    assert_eq!(std::fs::read(dir.path().join("setup.tar.gz")).unwrap(), b"old");
+    assert_eq!(std::fs::read(&second).unwrap(), data);
+}

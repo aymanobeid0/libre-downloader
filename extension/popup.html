@@ -1,0 +1,38 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <img src="icons/icon32.png" alt="" width="22" height="22" />
+      <strong data-i18n="extName"></strong>
+    </header>
+
+    <div id="status" class="status checking"><span class="dot"></span><span id="status-text" data-i18n="statusChecking"></span></div>
+    <p id="help" class="help" hidden data-i18n="helpInstall"></p>
+
+    <label class="switch">
+      <input type="checkbox" id="enabled" />
+      <span data-i18n="captureLabel"></span>
+    </label>
+
+    <label class="field">
+      <span data-i18n="minSizeLabel"></span>
+      <input type="number" id="minSize" min="0" step="1" />
+    </label>
+
+    <label class="field">
+      <span data-i18n="extsLabel"></span>
+      <textarea id="exts" rows="4" dir="ltr" spellcheck="false"></textarea>
+    </label>
+
+    <div class="actions">
+      <button id="open" class="primary" data-i18n="openApp"></button>
+      <button id="reset" data-i18n="resetDefaults"></button>
+    </div>
+    <p class="hint" data-i18n="hintMenu"></p>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

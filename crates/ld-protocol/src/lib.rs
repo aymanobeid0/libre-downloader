@@ -3,6 +3,7 @@
 //! settings, and where the daemon keeps its files.
 
 pub mod config;
+pub mod local;
 
 use serde::{Deserialize, Serialize};
 
