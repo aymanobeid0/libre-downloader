@@ -21,7 +21,8 @@ impl Remote {
             .read_token()
             .context("the daemon has never run on this machine; start ld-daemon first")?;
         Ok(Self {
-            http: reqwest::Client::new(),
+            // The daemon is local: never through a proxy.
+            http: reqwest::Client::builder().no_proxy().build().expect("http client"),
             base: format!("http://127.0.0.1:{}/v1", settings.port),
             token,
         })

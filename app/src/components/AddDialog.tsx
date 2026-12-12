@@ -27,7 +27,7 @@ export function AddDialog() {
       navigator.clipboard
         ?.readText()
         .then((txt) => {
-          if (/^https?:\/\//i.test(txt.trim())) setUrls((u) => u || txt.trim());
+          if (/^(https?|ftp):\/\//i.test(txt.trim())) setUrls((u) => u || txt.trim());
         })
         .catch(() => {});
     } else {
@@ -45,7 +45,7 @@ export function AddDialog() {
     const list = urls
       .split(/\s+/)
       .map((u) => u.trim())
-      .filter((u) => /^https?:\/\/\S+/i.test(u));
+      .filter((u) => /^(https?|ftp):\/\/\S+/i.test(u));
     if (list.length === 0) {
       setError(t("add.invalid"));
       return;

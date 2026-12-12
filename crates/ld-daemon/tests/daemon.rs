@@ -484,3 +484,49 @@ async fn shutdown_request_needs_token_and_signals_stop() {
         .expect("stop was not signalled");
     d.shutdown().await;
 }
+
+#[tokio::test]
+async fn schedule_window_starts_and_stops_the_queue() {
+    let tmp = tempfile::tempdir().unwrap();
+    let data = DataDir::at(tmp.path().join("data"));
+    data.save_settings(&Settings {
+        schedule: ld_protocol::Schedule {
+            enabled: true,
+            start: "02:00".into(),
+            stop: "08:00".into(),
+            ..Default::default()
+        },
+        ..Settings::default()
+    })
+    .unwrap();
+    let d = start(&data).await;
+    d.manager.set_test_clock(Some((0, 60))); // Monday 01:00, before the window
+    let c = Client::new(&d, &data);
+    let (files, base) = file_server(body(4_000_000, 7), true).await;
+
+    let a = c.add(add_req(&base, tmp.path())).await;
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    assert_eq!(c.get(a.id).await.status, DownloadStatus::Queued, "waits for the window");
+
+    d.manager.set_test_clock(Some((0, 2 * 60 + 30))); // 02:30
+    d.manager.poke();
+    c.wait(a.id, "start in the window", |d| {
+        d.status == DownloadStatus::Running && d.downloaded > 0
+    })
+    .await;
+
+    d.manager.set_test_clock(Some((0, 8 * 60 + 1))); // 08:01, window closed
+    d.manager.poke();
+    let back = c
+        .wait(a.id, "back in the queue", |d| d.status == DownloadStatus::Queued)
+        .await;
+    assert!(back.downloaded > 0, "keeps its progress");
+
+    files.slow.store(false, Ordering::SeqCst);
+    d.manager.set_test_clock(Some((1, 2 * 60 + 5))); // Tuesday 02:05
+    d.manager.poke();
+    c.wait(a.id, "finish next window", |d| d.status == DownloadStatus::Completed)
+        .await;
+    assert_eq!(std::fs::read(tmp.path().join("file.bin")).unwrap(), files.body);
+    d.shutdown().await;
+}

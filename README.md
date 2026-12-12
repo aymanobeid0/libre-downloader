@@ -30,7 +30,9 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Status · الحالة
 
-Phase 4: the browser extension (Chrome, Edge, Brave) hands downloads to the
+Phase 5: a download schedule (time window, days, sleep or shut down when done),
+proxy settings (system, none, or a manual HTTP/SOCKS5 proxy) and `ftp://` links
+with resume. The browser extension (Chrome, Edge, Brave) hands downloads to the
 desktop app (Tauri + React, Arabic/English with RTL), which runs on the
 background service (`ld-daemon`). Also the `ld` command-line client.
 
@@ -92,6 +94,21 @@ PDF; over 1 MB) go to Libre Downloader with the page's cookies and referer, so
 links that need a sign-in still work. Right-click a link for
 "Download with Libre Downloader". If the app can't take a download, the browser
 downloads it as usual. Rules test: `node extension/tests/rules.test.mjs`.
+
+### Schedule, proxy, FTP · الجدولة والبروكسي وFTP
+
+All three are in the app's Settings page (or `config.toml` in the data folder).
+
+- **Schedule.** When on, queued downloads only start inside the window (for
+  example 02:00 to 08:00, on the days you pick; a window may cross midnight).
+  When the window ends, running downloads go back to the queue and continue
+  next time. After a scheduled run finishes, the computer can sleep or shut
+  down (Windows shows a 60-second warning; `shutdown /a` cancels it).
+- **Proxy.** "System" uses the OS proxy settings, "None" connects directly,
+  "Manual" takes `http://host:port` or `socks5://host:port`
+  (`user:password@` allowed). The local service and the extension never use it.
+- **FTP.** `ftp://user:password@host/path/file` (anonymous without a user).
+  One connection, resumed with `REST`. FTP links don't use the proxy.
 
 ## Repository layout
 

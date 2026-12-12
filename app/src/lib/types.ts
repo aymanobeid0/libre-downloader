@@ -45,6 +45,26 @@ export interface Settings {
   connections: number;
   /** bytes per second, 0 = unlimited */
   speed_limit: number;
+  schedule: Schedule;
+  proxy: ProxySettings;
+}
+
+export type WhenDone = "nothing" | "sleep" | "shutdown";
+
+export interface Schedule {
+  enabled: boolean;
+  /** "HH:MM" local time */
+  start: string;
+  /** "HH:MM"; before start = next day; empty = 24 h */
+  stop: string;
+  /** 0 = Monday … 6 = Sunday; empty = every day */
+  days: number[];
+  when_done: WhenDone;
+}
+
+export interface ProxySettings {
+  mode: "system" | "none" | "manual";
+  url: string;
 }
 
 export interface SegmentView {

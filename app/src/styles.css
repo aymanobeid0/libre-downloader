@@ -660,10 +660,45 @@ button.nav-tab {
   grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
-label.check {
+label.check,
+.page.settings label.check {
   flex-direction: row;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--text);
+  cursor: pointer;
+}
+/* toggle switch */
+label.check input[type="checkbox"] {
+  appearance: none;
+  flex: none;
+  inline-size: 38px;
+  block-size: 22px;
+  border-radius: 999px;
+  background: var(--line);
+  position: relative;
+  cursor: pointer;
+  transition: background 0.2s;
+  margin: 0;
+}
+label.check input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-start: 3px;
+  inline-size: 16px;
+  block-size: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+  transition: inset-inline-start 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+label.check input[type="checkbox"]:checked {
+  background: var(--tint, var(--accent));
+}
+label.check input[type="checkbox"]:checked::after {
+  inset-inline-start: 19px;
 }
 .dialog-actions {
   display: flex;
@@ -777,4 +812,330 @@ label.check {
   align-items: center;
   gap: 8px;
   margin-block-start: auto;
+}
+
+/* ---- settings cards ---- */
+
+.page.settings {
+  max-inline-size: 640px;
+  gap: 16px;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.card h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 15px;
+}
+.card .file-icon {
+  inline-size: 28px;
+  block-size: 28px;
+}
+.form-row.three {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip,
+.segmented button {
+  border-radius: 999px;
+  padding-block: 4px;
+  padding-inline: 12px;
+  font-size: 13px;
+  transition:
+    background 0.2s,
+    color 0.2s,
+    border-color 0.2s,
+    transform 0.15s;
+}
+.chip.on,
+.segmented button.on {
+  background: var(--tint, var(--accent));
+  border-color: var(--tint, var(--accent));
+  color: #fff;
+}
+.chip:active,
+.segmented button:active {
+  transform: scale(0.95);
+}
+.segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.collapsible {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.3s ease;
+}
+.collapsible.open {
+  grid-template-rows: 1fr;
+}
+.collapsible-inner {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.collapsible.open .collapsible-inner {
+  padding-block-start: 2px;
+}
+.sticky-actions {
+  position: sticky;
+  inset-block-end: 0;
+  padding-block: 12px;
+  background: linear-gradient(transparent, var(--bg) 35%);
+  z-index: 2;
+}
+.save-status.ok {
+  color: #22a861;
+}
+.save-status.bad {
+  color: var(--danger);
+}
+.sched-chip {
+  padding-block: 1px;
+  padding-inline: 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--warn) 18%, transparent);
+  color: var(--text);
+}
+
+/* ---- motion ---- */
+
+.page-anim {
+  block-size: 100%;
+  animation: page-in 0.28s ease-out;
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* Rows slide in one after another. */
+.row:not(.head) {
+  animation: row-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 30ms);
+  transition: background 0.2s;
+}
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--dir, 1) * 14px));
+  }
+}
+[dir="rtl"] .row {
+  --dir: -1;
+}
+.row.just-done {
+  animation: done-flash 1.6s ease-out;
+}
+@keyframes done-flash {
+  0% {
+    background: color-mix(in srgb, #22a861 35%, transparent);
+  }
+  100% {
+    background: transparent;
+  }
+}
+.row.just-done .file-icon {
+  animation: pop 0.6s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+/* Running bars: moving stripes. */
+.bar.running > span {
+  background-image:
+    linear-gradient(
+      -45deg,
+      #ffffff40 25%,
+      transparent 25%,
+      transparent 50%,
+      #ffffff40 50%,
+      #ffffff40 75%,
+      transparent 75%
+    ),
+    linear-gradient(90deg, #2f80ed, #56a8ff);
+  background-size:
+    16px 16px,
+    100% 100%;
+  animation: stripes 0.8s linear infinite;
+}
+@keyframes stripes {
+  to {
+    background-position:
+      16px 0,
+      0 0;
+  }
+}
+.bar > span {
+  transition: inline-size 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Active parts shimmer. */
+.seg.active .seg-fill {
+  background-image: linear-gradient(90deg, transparent, #ffffff55, transparent);
+  background-size: 200% 100%;
+  background-color: var(--accent);
+  animation: shimmer 1.4s linear infinite;
+}
+@keyframes shimmer {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+.seg-fill {
+  transition: inline-size 0.6s ease;
+}
+
+/* Nav icons bounce on hover; badges pop when the number changes. */
+.nav-tab:hover .nav-icon svg {
+  animation: bounce 0.45s ease;
+}
+@keyframes bounce {
+  40% {
+    transform: translateY(-3px) scale(1.08);
+  }
+}
+.nav-tab.active .nav-icon {
+  animation: pop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.badge {
+  animation: pop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes pop {
+  0% {
+    transform: scale(0.6);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Buttons press in a little. */
+button:not(:disabled):active,
+.icon-btn:active {
+  transform: scale(0.96);
+}
+button,
+.icon-btn {
+  transition:
+    background 0.15s,
+    transform 0.1s,
+    filter 0.15s;
+}
+
+/* Dialog and menu grow in. */
+.dialog[open] {
+  animation: grow-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.dialog[open]::backdrop {
+  animation: fade-in 0.2s ease;
+}
+.menu {
+  animation: grow-in 0.16s ease-out;
+  transform-origin: top;
+}
+@keyframes grow-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Details panel slides up when a download is picked. */
+.details:not(.placeholder) {
+  animation: page-in 0.25s ease-out;
+}
+
+/* Connection dot breathes while connected. */
+.conn.online .dot {
+  animation: breathe 2.4s ease-in-out infinite;
+}
+@keyframes breathe {
+  50% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent);
+  }
+}
+
+/* Download window: icon pulses while downloading, celebrates at the end. */
+.file-icon.big.pulsing {
+  animation: icon-pulse 1.6s ease-in-out infinite;
+}
+@keyframes icon-pulse {
+  50% {
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--tint) 18%, transparent);
+  }
+}
+.file-icon.big.done {
+  --tint: #22a861;
+  animation: pop 0.6s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.dlwin {
+  animation: page-in 0.3s ease-out;
+}
+.confetti {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  pointer-events: none;
+}
+.confetti span {
+  position: absolute;
+  inline-size: 7px;
+  block-size: 11px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: confetti 1.2s cubic-bezier(0.1, 0.7, 0.3, 1) forwards;
+  animation-delay: var(--d);
+}
+@keyframes confetti {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(0);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y) + 40px)) rotate(var(--r));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

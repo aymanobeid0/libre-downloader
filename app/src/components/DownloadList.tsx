@@ -8,7 +8,7 @@ import { openDownloadWindow } from "../lib/windows";
 
 export function DownloadList({ items }: { items: Download[] }) {
   const { t } = useTranslation();
-  const { selectedId, select, live } = useUi();
+  const { selectedId, select, live, justDone } = useUi();
 
   if (items.length === 0) {
     return (
@@ -28,14 +28,15 @@ export function DownloadList({ items }: { items: Download[] }) {
         <span>{t("list.speed")}</span>
         <span>{t("list.eta")}</span>
       </div>
-      {items.map((d) => {
+      {items.map((d, i) => {
         const l = live[d.id];
         const pct = d.status === "completed" ? 100 : percent(d.downloaded, d.total_size);
         return (
           <div
             key={d.id}
             role="row"
-            className={`row${selectedId === d.id ? " selected" : ""}`}
+            className={`row${selectedId === d.id ? " selected" : ""}${justDone[d.id] ? " just-done" : ""}`}
+            style={{ "--i": Math.min(i, 12) } as React.CSSProperties}
             onClick={() => select(d.id)}
             onDoubleClick={() => openDownloadWindow(d.id)}
           >

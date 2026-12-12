@@ -28,7 +28,7 @@ Libre Downloader مدير تحميلات مفتوح لسطح المكتب مكت
 | اللغة والبناء | Rust stable، Cargo workspace | أداء عالي، أمان ذاكرة، ملف تنفيذي واحد لكل منصة |
 | التزامن | `tokio` | الـ runtime المعياري، كل مكتبات الشبكة مبنية عليه |
 | HTTP | `reqwest` (فوق `hyper`) مع `rustls` | Range requests وredirects وproxy جاهزة، و`rustls` بيلغي الاعتماد على OpenSSL بويندوز |
-| FTP (لاحقاً) | `suppaftp` | عميل FTP/FTPS async |
+| FTP | `suppaftp` | عميل FTP async (اتصال واحد + استكمال بـ REST) |
 | التخزين | SQLite عبر `sqlx` (migrations مضمّنة) | ملف واحد، ما بدو سيرفر، آمن مع الانقطاع |
 | API الخدمة | `axum` (HTTP + WebSocket) | من نفس فريق `tokio`، خفيف |
 | الواجهة | Tauri 2 + React + TypeScript (Vite)، مع React Router للتنقل، Zustand لحالة الواجهة، TanStack Query لبيانات الخدمة، react-i18next للعربي والإنجليزي | حجم صغير (WebView2 جاهز بويندوز 10/11)، شكل حديث، نفس الكود للثلاث منصات |
@@ -57,7 +57,7 @@ flowchart TB
     Q --> S["ld-store · SQLite"]
     Q --> C["ld-core engine<br/>segments · resume · retries · checksum"]
   end
-  C --> NET["Internet (HTTP/HTTPS, FTP later)"]
+  C --> NET["Internet (HTTP/HTTPS/FTP, proxy)"]
   C -->|writes .part| DISK["Disk: library.db · config.toml · .part files"]
   S --> DISK
 ```
