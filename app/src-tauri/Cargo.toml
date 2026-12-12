@@ -1,0 +1,36 @@
+[package]
+name = "libre-downloader"
+description = "Libre Downloader desktop app"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/aymanobeid0/libre-downloader"
+rust-version = "1.88"
+
+# Kept out of the root workspace so `cargo test` there does not need the
+# WebView system libraries. Build with `npm run tauri build` from app/.
+[workspace]
+
+[lib]
+name = "ld_app"
+path = "src/lib.rs"
+
+[[bin]]
+name = "libre-downloader"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2.8.0", features = [] }
+
+[dependencies]
+tauri = { version = "2.13.0", features = ["tray-icon"] }
+tauri-plugin-opener = "2.7.3"
+tauri-plugin-single-instance = "2.5.5"
+ld-protocol = { path = "../../crates/ld-protocol" }
+serde = { version = "1", features = ["derive"] }
+anyhow = "1"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

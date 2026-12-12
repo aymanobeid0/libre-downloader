@@ -403,3 +403,84 @@ async fn settings_roundtrip_through_api() {
     assert_eq!(r.status(), StatusCode::BAD_REQUEST);
     d.shutdown().await;
 }
+
+#[tokio::test]
+async fn cors_preflight_for_the_app_and_segments_endpoint() {
+    let tmp = tempfile::tempdir().unwrap();
+    let data = DataDir::at(tmp.path().join("data"));
+    let d = start(&data).await;
+    let c = Client::new(&d, &data);
+
+    let pre = c
+        .http
+        .request(reqwest::Method::OPTIONS, format!("{}/downloads", c.base))
+        .header("Origin", "http://tauri.localhost")
+        .header("Access-Control-Request-Method", "POST")
+        .header("Access-Control-Request-Headers", "authorization,content-type")
+        .send()
+        .await
+        .unwrap();
+    assert!(pre.status().is_success(), "{}", pre.status());
+    assert_eq!(pre.headers()["access-control-allow-origin"], "http://tauri.localhost");
+
+    let (files, base) = file_server(body(3_000_000, 6), true).await;
+    let a = c.add(add_req(&base, tmp.path())).await;
+    c.wait(a.id, "progress", |d| d.downloaded > 0 && d.file_name.is_some())
+        .await;
+    c.post(&format!("/downloads/{}/pause", a.id)).await;
+    let segs: Vec<ld_protocol::SegmentView> = c
+        .req(reqwest::Method::GET, &format!("/downloads/{}/segments", a.id))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert!(segs.len() >= 2, "{segs:?}");
+    assert_eq!(segs.first().unwrap().start, 0);
+    assert_eq!(segs.last().unwrap().end, 3_000_000);
+    assert!(segs.iter().all(|s| !s.active));
+    assert!(segs.iter().map(|s| s.downloaded).sum::<u64>() > 0);
+
+    files.slow.store(false, Ordering::SeqCst);
+    c.post(&format!("/downloads/{}/resume", a.id)).await;
+    c.wait(a.id, "completion", |d| d.status == DownloadStatus::Completed)
+        .await;
+    let segs: Vec<ld_protocol::SegmentView> = c
+        .req(reqwest::Method::GET, &format!("/downloads/{}/segments", a.id))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(
+        segs,
+        vec![ld_protocol::SegmentView {
+            start: 0,
+            end: 3_000_000,
+            downloaded: 3_000_000,
+            active: false
+        }]
+    );
+    d.shutdown().await;
+}
+
+#[tokio::test]
+async fn shutdown_request_needs_token_and_signals_stop() {
+    let tmp = tempfile::tempdir().unwrap();
+    let data = DataDir::at(tmp.path());
+    let d = start(&data).await;
+    let c = Client::new(&d, &data);
+    let url = format!("{}/shutdown", c.base);
+    assert_eq!(
+        c.http.post(&url).send().await.unwrap().status(),
+        StatusCode::UNAUTHORIZED
+    );
+    let r = c.req(reqwest::Method::POST, "/shutdown").send().await.unwrap();
+    assert_eq!(r.status(), StatusCode::ACCEPTED);
+    tokio::time::timeout(Duration::from_secs(2), d.stop_requested())
+        .await
+        .expect("stop was not signalled");
+    d.shutdown().await;
+}

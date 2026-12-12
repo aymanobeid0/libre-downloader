@@ -14,9 +14,10 @@ use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use ld_protocol::{AddDownload, ApiError, Download, DownloadId, Settings, UpdateDownload};
+use ld_protocol::{AddDownload, ApiError, Download, DownloadId, SegmentView, Settings, UpdateDownload};
 use serde::Deserialize;
 use tokio::sync::broadcast::error::RecvError;
+use tower_http::cors::{AllowOrigin, CorsLayer};
 
 use crate::manager::{Error, Manager};
 
@@ -24,10 +25,20 @@ use crate::manager::{Error, Manager};
 pub struct AppState {
     pub manager: Arc<Manager>,
     pub token: Arc<str>,
+    /// Signalled by `POST /v1/shutdown`.
+    pub stop: Arc<tokio::sync::Notify>,
 }
 
 /// Origins of the desktop app's webview; everything else is a web page.
 const ALLOWED_ORIGINS: &[&str] = &["tauri://localhost", "http://tauri.localhost", "https://tauri.localhost"];
+
+/// Extra origin allowed for UI development (the Vite dev server), e.g.
+/// `LD_DEV_ORIGIN=http://localhost:1420`. The token is still required.
+const DEV_ORIGIN_ENV: &str = "LD_DEV_ORIGIN";
+
+fn origin_allowed(origin: &str) -> bool {
+    ALLOWED_ORIGINS.contains(&origin) || std::env::var(DEV_ORIGIN_ENV).is_ok_and(|dev| dev == origin)
+}
 
 pub fn router(state: AppState) -> Router {
     Router::new()
@@ -36,9 +47,24 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/downloads/{id}", get(get_one).patch(update).delete(remove))
         .route("/v1/downloads/{id}/pause", post(pause))
         .route("/v1/downloads/{id}/resume", post(resume))
+        .route("/v1/downloads/{id}/segments", get(segments))
         .route("/v1/settings", get(get_settings).put(put_settings))
         .route("/v1/events", get(events))
+        .route("/v1/shutdown", post(shutdown))
         .layer(middleware::from_fn_with_state(state.clone(), guard))
+        // Outermost, so browser preflight requests are answered before the token check.
+        .layer(
+            CorsLayer::new()
+                .allow_origin(AllowOrigin::predicate(|o, _| o.to_str().is_ok_and(origin_allowed)))
+                .allow_methods([
+                    axum::http::Method::GET,
+                    axum::http::Method::POST,
+                    axum::http::Method::PUT,
+                    axum::http::Method::PATCH,
+                    axum::http::Method::DELETE,
+                ])
+                .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE]),
+        )
         .with_state(state)
 }
 
@@ -49,7 +75,7 @@ struct TokenQuery {
 
 async fn guard(State(st): State<AppState>, Query(q): Query<TokenQuery>, req: Request, next: Next) -> Response {
     if let Some(origin) = req.headers().get(header::ORIGIN) {
-        let ok = origin.to_str().map(|o| ALLOWED_ORIGINS.contains(&o)).unwrap_or(false);
+        let ok = origin.to_str().is_ok_and(origin_allowed);
         if !ok {
             return err(StatusCode::FORBIDDEN, "requests from web pages are not allowed");
         }
@@ -96,6 +122,13 @@ async fn health() -> Json<serde_json::Value> {
     Json(serde_json::json!({ "name": "libre-downloader", "version": env!("CARGO_PKG_VERSION") }))
 }
 
+/// Stop the service (the app's "quit and stop downloads"). Running downloads
+/// are saved and resume the next time the service starts.
+async fn shutdown(State(st): State<AppState>) -> StatusCode {
+    st.stop.notify_one();
+    StatusCode::ACCEPTED
+}
+
 async fn list(State(st): State<AppState>) -> ApiResult<Json<Vec<Download>>> {
     Ok(Json(st.manager.list().await?))
 }
@@ -137,6 +170,10 @@ async fn pause(State(st): State<AppState>, Path(id): Path<DownloadId>) -> ApiRes
 
 async fn resume(State(st): State<AppState>, Path(id): Path<DownloadId>) -> ApiResult<Json<Download>> {
     Ok(Json(st.manager.resume(id).await?))
+}
+
+async fn segments(State(st): State<AppState>, Path(id): Path<DownloadId>) -> ApiResult<Json<Vec<SegmentView>>> {
+    Ok(Json(st.manager.segments(id).await?))
 }
 
 async fn get_settings(State(st): State<AppState>) -> Json<Settings> {

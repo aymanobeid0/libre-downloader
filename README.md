@@ -30,9 +30,9 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Status · الحالة
 
-Phase 2: the background service (`ld-daemon`) with a queue, priorities,
-speed limits and a local API, plus the `ld` command-line client.
-The desktop app comes next.
+Phase 3: the desktop app (Tauri + React, Arabic/English with RTL) on top of
+the background service (`ld-daemon`), plus the `ld` command-line client.
+The browser extension comes next.
 
 ## Try it · جرّبه
 
@@ -62,6 +62,24 @@ Settings live in `config.toml` in the data folder
 (`%APPDATA%\LibreDownloader` on Windows): `max_parallel` (default 3),
 `connections` (8), `speed_limit` in bytes/s (0 = none), `download_dir`, `port` (47615).
 
+### Desktop app · الواجهة
+
+Needs Node.js 22+ and Rust. On Linux also the WebKitGTK 4.1 dev packages.
+
+```sh
+cargo build --release -p ld-daemon      # the app starts this service when it is not running
+cd app
+npm install
+npm run tauri dev                        # or: npm run tauri build
+```
+
+The app looks for `ld-daemon` next to its own exe, then `LD_DAEMON`, then PATH.
+Closing the window hides it to the tray; downloads keep going in the service.
+
+To work on the UI in a browser instead, run the daemon with
+`LD_DEV_ORIGIN=http://localhost:1420` and start `npm run dev` with
+`VITE_LD_TOKEN=<contents of the api-token file>`.
+
 ## Repository layout
 
 | Path | What |
@@ -71,6 +89,7 @@ Settings live in `config.toml` in the data folder
 | `crates/ld-store` | SQLite storage (`library.db`) |
 | `crates/ld-daemon` | Background service: queue, priorities, speed limits, REST + WebSocket API |
 | `crates/ld-cli` | `ld` command-line client |
+| `app/` | Desktop app: React UI (`src/`) and Tauri shell (`src-tauri/`, its own Cargo workspace) |
 | `docs/` | Architecture document |
 
 ## License

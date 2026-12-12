@@ -1,0 +1,105 @@
+{
+  "app": {
+    "name": "Libre Downloader"
+  },
+  "top": {
+    "add": "إضافة رابط",
+    "pauseAll": "إيقاف الكل",
+    "resumeAll": "استئناف الكل",
+    "lang": "English"
+  },
+  "nav": {
+    "states": "التحميلات",
+    "all": "الكل",
+    "active": "قيد التحميل",
+    "queued": "في الانتظار",
+    "paused": "متوقف",
+    "completed": "مكتمل",
+    "failed": "فشل",
+    "categories": "التصنيفات",
+    "video": "فيديو",
+    "programs": "برامج",
+    "documents": "مستندات",
+    "audio": "صوتيات",
+    "archives": "ملفات مضغوطة",
+    "settings": "الإعدادات"
+  },
+  "list": {
+    "file": "الملف",
+    "size": "الحجم",
+    "progress": "التقدّم",
+    "speed": "السرعة",
+    "eta": "الوقت المتبقي",
+    "status": "الحالة",
+    "empty": "ما في تحميلات هون لسا.",
+    "emptyHint": "اضغط \"إضافة رابط\" لتبدأ."
+  },
+  "status": {
+    "queued": "في الانتظار",
+    "running": "قيد التحميل",
+    "paused": "متوقف",
+    "completed": "مكتمل",
+    "failed": "فشل"
+  },
+  "details": {
+    "segments": "الأجزاء",
+    "connections": "{{count}} اتصالات",
+    "saveTo": "مكان الحفظ",
+    "link": "الرابط",
+    "pause": "إيقاف",
+    "resume": "استئناف",
+    "openFolder": "فتح المجلد",
+    "speedLimit": "حد السرعة",
+    "kbps": "ك.ب/ث",
+    "noLimit": "بلا حد",
+    "apply": "تطبيق",
+    "delete": "حذف",
+    "deleteConfirm": "بدك تشيل هالتحميل من القائمة؟",
+    "deleteFile": "احذف الملف من الجهاز كمان",
+    "cancel": "إلغاء",
+    "error": "خطأ",
+    "selectHint": "اختار تحميل لتشوف تفاصيله."
+  },
+  "add": {
+    "title": "إضافة تحميل",
+    "urls": "الروابط (رابط بكل سطر)",
+    "saveDir": "مكان الحفظ",
+    "default": "المجلد الافتراضي",
+    "connections": "عدد الاتصالات",
+    "priority": "الأولوية",
+    "high": "عالية",
+    "normal": "عادية",
+    "low": "منخفضة",
+    "paused": "أضفه بدون ما يبلّش",
+    "submit": "تحميل",
+    "cancel": "إلغاء",
+    "invalid": "اكتب رابط http أو https واحد على الأقل."
+  },
+  "settings": {
+    "title": "الإعدادات",
+    "downloadDir": "مجلد التحميل",
+    "maxParallel": "عدد التحميلات بنفس الوقت",
+    "connections": "عدد الاتصالات لكل تحميل",
+    "speedLimit": "حد السرعة العام (ك.ب/ث، 0 = بلا حد)",
+    "language": "اللغة",
+    "save": "حفظ",
+    "saved": "انحفظ",
+    "port": "منفذ الخدمة: {{port}} (بيتغيّر من config.toml)"
+  },
+  "bar": {
+    "speed": "السرعة الكلية",
+    "active": "{{count}} قيد التحميل",
+    "queued": "{{count}} بالانتظار",
+    "online": "الخدمة متصلة",
+    "offline": "الخدمة مش شغّالة",
+    "connecting": "عم يتصل…"
+  },
+  "theme": {
+    "theme": "المظهر",
+    "light": "نهاري",
+    "dark": "ليلي",
+    "system": "حسب النظام",
+    "toLight": "التبديل للوضع النهاري",
+    "toDark": "التبديل للوضع الليلي"
+  }
+}

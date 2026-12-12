@@ -1,0 +1,105 @@
+{
+  "app": {
+    "name": "Libre Downloader"
+  },
+  "top": {
+    "add": "Add URL",
+    "pauseAll": "Pause all",
+    "resumeAll": "Resume all",
+    "lang": "العربية"
+  },
+  "nav": {
+    "states": "Downloads",
+    "all": "All",
+    "active": "Downloading",
+    "queued": "Queued",
+    "paused": "Paused",
+    "completed": "Completed",
+    "failed": "Failed",
+    "categories": "Categories",
+    "video": "Video",
+    "programs": "Programs",
+    "documents": "Documents",
+    "audio": "Audio",
+    "archives": "Archives",
+    "settings": "Settings"
+  },
+  "list": {
+    "file": "File",
+    "size": "Size",
+    "progress": "Progress",
+    "speed": "Speed",
+    "eta": "Time left",
+    "status": "Status",
+    "empty": "No downloads here yet.",
+    "emptyHint": "Press \"Add URL\" to start one."
+  },
+  "status": {
+    "queued": "Queued",
+    "running": "Downloading",
+    "paused": "Paused",
+    "completed": "Completed",
+    "failed": "Failed"
+  },
+  "details": {
+    "segments": "Parts",
+    "connections": "{{count}} connections",
+    "saveTo": "Saved to",
+    "link": "Link",
+    "pause": "Pause",
+    "resume": "Resume",
+    "openFolder": "Open folder",
+    "speedLimit": "Speed limit",
+    "kbps": "KB/s",
+    "noLimit": "No limit",
+    "apply": "Apply",
+    "delete": "Delete",
+    "deleteConfirm": "Remove this download?",
+    "deleteFile": "Also delete the file from disk",
+    "cancel": "Cancel",
+    "error": "Error",
+    "selectHint": "Select a download to see its details."
+  },
+  "add": {
+    "title": "Add download",
+    "urls": "Links (one per line)",
+    "saveDir": "Save to",
+    "default": "Default folder",
+    "connections": "Connections",
+    "priority": "Priority",
+    "high": "High",
+    "normal": "Normal",
+    "low": "Low",
+    "paused": "Add paused",
+    "submit": "Download",
+    "cancel": "Cancel",
+    "invalid": "Enter at least one http(s) link."
+  },
+  "settings": {
+    "title": "Settings",
+    "downloadDir": "Download folder",
+    "maxParallel": "Downloads at the same time",
+    "connections": "Connections per download",
+    "speedLimit": "Global speed limit (KB/s, 0 = none)",
+    "language": "Language",
+    "save": "Save",
+    "saved": "Saved",
+    "port": "Service port: {{port}} (change it in config.toml)"
+  },
+  "bar": {
+    "speed": "Total speed",
+    "active": "{{count}} downloading",
+    "queued": "{{count}} queued",
+    "online": "Service connected",
+    "offline": "Service not running",
+    "connecting": "Connecting…"
+  },
+  "theme": {
+    "theme": "Appearance",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "Same as system",
+    "toLight": "Switch to light mode",
+    "toDark": "Switch to dark mode"
+  }
+}
