@@ -36,6 +36,15 @@ with resume. The browser extension (Chrome, Edge, Brave) hands downloads to the
 desktop app (Tauri + React, Arabic/English with RTL), which runs on the
 background service (`ld-daemon`). Also the `ld` command-line client.
 
+## Install · التثبيت
+
+Windows: download `LibreDownloader_<version>_x64.msi` (or the `-setup.exe`,
+which needs no admin rights) from
+[Releases](https://github.com/aymanobeid0/libre-downloader/releases). The app
+updates itself: it offers new versions on start and in Settings → About. The
+browser extension is in the `extension` folder of the install directory (and
+as a zip in each release). Publishing a version: [docs/RELEASING.md](docs/RELEASING.md).
+
 ## Try it · جرّبه
 
 ```sh

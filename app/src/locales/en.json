@@ -143,5 +143,20 @@
     "Fri",
     "Sat",
     "Sun"
-  ]
+  ],
+  "update": {
+    "available": "Version {{version}} is ready",
+    "install": "Update now",
+    "later": "Later",
+    "downloading": "Downloading the update…",
+    "installing": "Installing the update; the app will reopen by itself",
+    "failed": "The update failed: {{error}}",
+    "retry": "Try again",
+    "about": "About",
+    "version": "Version {{version}}",
+    "check": "Check for updates",
+    "checking": "Checking…",
+    "none": "You have the latest version",
+    "hint": "Updating pauses downloads for a moment; they continue where they were."
+  }
 }

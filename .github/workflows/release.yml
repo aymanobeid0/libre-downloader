@@ -1,0 +1,68 @@
+name: Release
+
+# Builds the Windows installers and publishes a GitHub Release with
+# `latest.json`, which the app's updater reads. Runs only when a version tag
+# (v0.5.0, ...) is pushed, or by hand from the Actions tab.
+#
+# Needs the repository secret TAURI_SIGNING_PRIVATE_KEY (the updater signing
+# key; see docs/RELEASING.md).
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            app/src-tauri
+
+      - name: Check the tag matches the app version
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: |
+          $v = (Get-Content app/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          if ("v$v" -ne "${{ github.ref_name }}") { throw "tag ${{ github.ref_name }} but tauri.conf.json says $v" }
+
+      - name: Build the service, browser helper and CLI
+        run: cargo build --release --locked -p ld-daemon -p ld-native-host -p ld-cli
+
+      - name: Put them where the installer picks them up
+        shell: pwsh
+        run: |
+          $triple = (rustc -vV | Select-String '^host: ').ToString().Split(' ')[1]
+          New-Item -ItemType Directory -Force app/src-tauri/binaries | Out-Null
+          foreach ($n in 'ld-daemon', 'ld-native-host', 'ld') {
+            Copy-Item "target/release/$n.exe" "app/src-tauri/binaries/$n-$triple.exe"
+          }
+
+      - name: Build the installers (MSI and setup.exe)
+        working-directory: app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        run: |
+          npm ci
+          npx tauri build --config src-tauri/tauri.release.conf.json
+
+      - name: Publish the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/publish-release.ps1 -Repo "${{ github.repository }}"

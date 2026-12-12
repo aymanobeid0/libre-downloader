@@ -1,0 +1,14 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "createUpdaterArtifacts": true,
+    "externalBin": [
+      "binaries/ld-daemon",
+      "binaries/ld-native-host",
+      "binaries/ld"
+    ],
+    "resources": {
+      "../../extension/": "extension/"
+    }
+  }
+}

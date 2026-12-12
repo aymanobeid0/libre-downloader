@@ -120,10 +120,11 @@ button:focus-visible {
 .shell {
   display: grid;
   block-size: 100vh;
-  grid-template-rows: auto auto 1fr auto;
+  grid-template-rows: auto auto auto 1fr auto;
   grid-template-areas:
     "top"
     "nav"
+    "banner"
     "main"
     "status";
 }
@@ -1137,5 +1138,48 @@ button,
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---- update banner ---- */
+.update-banner {
+  grid-area: banner;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  font-size: 13px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface, var(--bg)));
+  border-block-end: 1px solid var(--line);
+  animation: banner-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.update-banner .bar {
+  max-inline-size: 220px;
+}
+.update-banner .bad {
+  color: var(--danger);
+}
+.update-dot {
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: dot-fade 1.6s ease-in-out infinite;
+}
+@keyframes banner-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+@keyframes dot-fade {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .update-banner,
+  .update-dot {
+    animation: none;
   }
 }
