@@ -30,7 +30,28 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Status · الحالة
 
-Phase 0: project setup. No release yet.
+Phase 1: the download engine (`ld-core`) and a command-line client (`ld`).
+The background service and the desktop app come next.
+
+## Try it · جرّبه
+
+```sh
+cargo build --release
+./target/release/ld get https://example.com/big-file.zip            # 8 connections
+./target/release/ld get URL -c 16 -d Downloads --sha256 <hex>        # more connections, verify
+./target/release/ld info URL                                         # size, resumable?
+```
+
+Press Ctrl+C to pause; run the same command again to resume.
+اضغط Ctrl+C للإيقاف المؤقت، وشغّل نفس الأمر مرة ثانية للاستئناف.
+
+## Repository layout
+
+| Path | What |
+| --- | --- |
+| `crates/ld-core` | Download engine: probe, segments, dynamic splitting, resume, retries, checksum |
+| `crates/ld-cli` | `ld` command-line client |
+| `docs/` | Architecture document |
 
 ## License
 
