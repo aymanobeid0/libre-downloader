@@ -8,7 +8,7 @@ use ld_protocol::local;
 use serde::Serialize;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent, Wry};
+use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, Wry};
 
 #[derive(Serialize)]
 struct Connection {
@@ -56,8 +56,10 @@ fn connect_daemon() -> anyhow::Result<Connection> {
 }
 
 /// Open (or bring forward) the small window for one download.
+/// Must be async: on Windows, building a window inside a synchronous command
+/// deadlocks WebView2 (blank window, app frozen).
 #[tauri::command]
-fn open_download_window(app: AppHandle, id: i64) -> Result<(), String> {
+async fn open_download_window(app: AppHandle, id: i64) -> Result<(), String> {
     show_download(&app, id).map_err(|e| e.to_string())
 }
 
@@ -84,11 +86,24 @@ fn download_arg(args: &[String]) -> Option<i64> {
     args.get(i + 1)?.parse().ok()
 }
 
+/// Show the main window, creating it if it was closed. Closing it to the tray
+/// destroys it, so its web view (most of the app's memory) is freed while the
+/// service keeps downloading.
 fn show_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
+        return;
+    }
+    let Some(config) = app.config().app.windows.iter().find(|w| w.label == "main") else {
+        return;
+    };
+    match WebviewWindowBuilder::from_config(app, config).and_then(|b| b.visible(true).build()) {
+        Ok(w) => {
+            let _ = w.set_focus();
+        }
+        Err(e) => eprintln!("could not open the main window: {e}"),
     }
 }
 
@@ -152,16 +167,13 @@ pub fn run() {
             app.manage(TrayItems { show, quit, quit_stop });
             Ok(())
         })
-        // Closing the window hides it to the tray; downloads keep going.
-        .on_window_event(|window, event| {
-            // Closing the main window hides it to the tray; download windows really close.
-            if let WindowEvent::CloseRequested { api, .. } = event
-                && window.label() == "main"
-            {
-                api.prevent_close();
-                let _ = window.hide();
+        .build(tauri::generate_context!())
+        .expect("error while running Libre Downloader")
+        .run(|_app, event| {
+            // Closing the last window leaves the app in the tray (downloads keep
+            // going); only the tray's Quit entries, which pass an exit code, end it.
+            if let RunEvent::ExitRequested { code: None, api, .. } = event {
+                api.prevent_exit();
             }
-        })
-        .run(tauri::generate_context!())
-        .expect("error while running Libre Downloader");
+        });
 }
