@@ -5,6 +5,7 @@
 
 pub mod api;
 pub mod manager;
+mod power;
 
 use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::Arc;

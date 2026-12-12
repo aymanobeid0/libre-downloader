@@ -4,12 +4,16 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
 
 use ld_core::{DownloadOptions, Downloader, Paths, Progress, RateLimiter, Target, probe::sanitize_filename};
 use ld_protocol::config::DataDir;
-use ld_protocol::{AddDownload, Download, DownloadId, DownloadStatus, Event, SegmentView, Settings, UpdateDownload};
+use ld_protocol::{
+    AddDownload, Download, DownloadId, DownloadStatus, Event, ProxyMode, ProxySettings, SegmentView, Settings,
+    UpdateDownload,
+};
 use ld_store::{NewDownload, Store};
 use tokio::sync::{Notify, broadcast};
 use tokio::task::JoinHandle;
@@ -48,7 +52,16 @@ pub struct Manager {
     jobs: Mutex<HashMap<DownloadId, Job>>,
     global_limiter: Arc<RateLimiter>,
     wake: Notify,
+    /// Was the schedule's window open at the last check?
+    window_open: AtomicBool,
+    /// A download started while the schedule was on, so "when done" applies.
+    scheduled_run: AtomicBool,
+    /// Fixed (weekday, minute) instead of the real local time, for tests.
+    test_clock: Mutex<Option<(u8, u32)>>,
 }
+
+/// How often the schedule is checked for its window opening or closing.
+const SCHEDULE_TICK: std::time::Duration = std::time::Duration::from_secs(20);
 
 impl Manager {
     pub async fn new(data: DataDir, settings: Settings) -> anyhow::Result<Arc<Self>> {
@@ -66,6 +79,9 @@ impl Manager {
             events,
             jobs: Mutex::new(HashMap::new()),
             wake: Notify::new(),
+            window_open: AtomicBool::new(true),
+            scheduled_run: AtomicBool::new(false),
+            test_clock: Mutex::new(None),
         }))
     }
 
@@ -80,21 +96,88 @@ impl Manager {
     /// Start queued downloads whenever a slot frees up. Runs forever.
     pub async fn run_scheduler(self: Arc<Self>) {
         loop {
+            if let Err(e) = self.check_schedule().await {
+                warn!("schedule: {e:?}");
+            }
             if let Err(e) = self.fill_slots().await {
                 warn!("scheduler: {e:?}");
             }
-            self.wake.notified().await;
+            tokio::select! {
+                _ = self.wake.notified() => {}
+                _ = tokio::time::sleep(SCHEDULE_TICK) => {}
+            }
         }
     }
 
+    /// Re-run the scheduler now (e.g. after changing the test clock).
+    pub fn poke(&self) {
+        self.wake.notify_one();
+    }
+
+    /// Use a fixed local time (weekday 0 = Monday, minutes after midnight).
+    pub fn set_test_clock(&self, now: Option<(u8, u32)>) {
+        *self.test_clock.lock().unwrap() = now;
+    }
+
+    fn now_local(&self) -> (u8, u32) {
+        if let Some(now) = *self.test_clock.lock().unwrap() {
+            return now;
+        }
+        use chrono::{Datelike, Timelike};
+        let now = chrono::Local::now();
+        (
+            now.weekday().num_days_from_monday() as u8,
+            now.hour() * 60 + now.minute(),
+        )
+    }
+
+    fn schedule_allows(&self) -> bool {
+        let (day, minute) = self.now_local();
+        self.settings.read().unwrap().schedule.allows(day, minute)
+    }
+
+    /// React to the schedule window opening or closing, and to a scheduled
+    /// run finishing. Called on every scheduler pass.
+    pub async fn check_schedule(self: &Arc<Self>) -> Result<()> {
+        let open = self.schedule_allows();
+        let was_open = self.window_open.swap(open, Ordering::SeqCst);
+        if was_open && !open {
+            // Window closed: running downloads go back to the queue.
+            let ids: Vec<_> = self.jobs.lock().unwrap().keys().copied().collect();
+            for id in ids {
+                self.stop_job(id).await?;
+                self.store.set_status(id, DownloadStatus::Queued, None).await?;
+                self.changed(id).await?;
+            }
+            info!("schedule window closed; downloads wait for the next one");
+        }
+        let schedule = self.settings.read().unwrap().schedule.clone();
+        if schedule.enabled
+            && self.jobs.lock().unwrap().is_empty()
+            && self.store.next_queued(1).await?.is_empty()
+            && self.scheduled_run.swap(false, Ordering::SeqCst)
+            && let Err(e) = crate::power::act(schedule.when_done)
+        {
+            warn!("after the queue finished: {e:#}");
+        }
+        Ok(())
+    }
+
     async fn fill_slots(self: &Arc<Self>) -> Result<()> {
+        if !self.schedule_allows() {
+            return Ok(());
+        }
         let max = self.settings.read().unwrap().max_parallel.max(1) as usize;
         let running = self.jobs.lock().unwrap().len();
         if running >= max {
             return Ok(());
         }
+        let scheduled = self.settings.read().unwrap().schedule.enabled;
         for d in self.store.next_queued((max - running) as u32).await? {
             self.start(d).await?;
+            if scheduled {
+                self.scheduled_run.store(true, Ordering::SeqCst);
+            }
         }
         Ok(())
     }
@@ -273,6 +356,10 @@ impl Manager {
                 "max_parallel must be at least 1 and connections 1-32".into(),
             ));
         }
+        new.schedule.validate().map_err(Error::Invalid)?;
+        if new.proxy.mode == ProxyMode::Manual {
+            reqwest_proxy(&new.proxy.url)?;
+        }
         self.data.save_settings(&new)?;
         self.global_limiter.set_rate(new.speed_limit);
         *self.settings.write().unwrap() = new.clone();
@@ -326,6 +413,7 @@ impl Manager {
             expected_sha256: d.sha256.clone(),
             headers,
             limiters: vec![limiter.clone(), self.global_limiter.clone()],
+            proxy: engine_proxy(&self.settings.read().unwrap().proxy),
             ..Default::default()
         };
         let target = match &d.file_name {
@@ -440,11 +528,35 @@ impl Manager {
     }
 }
 
+/// Check a manual proxy address.
+fn reqwest_proxy(raw: &str) -> Result<()> {
+    let ok = ["http://", "https://", "socks5://", "socks5h://"]
+        .iter()
+        .any(|p| raw.trim().starts_with(p));
+    if !ok || raw.trim().contains(char::is_whitespace) {
+        return Err(Error::Invalid(format!(
+            "proxy must look like http://host:port or socks5://host:port, got {raw:?}"
+        )));
+    }
+    Ok(())
+}
+
+/// The proxy part of the engine's options.
+pub fn engine_proxy(p: &ProxySettings) -> ld_core::Proxy {
+    match p.mode {
+        ProxyMode::System => ld_core::Proxy::System,
+        ProxyMode::None => ld_core::Proxy::None,
+        ProxyMode::Manual => ld_core::Proxy::Url(p.url.trim().to_owned()),
+    }
+}
+
 fn reqwest_url(raw: &str) -> Result<String> {
     let url = raw.trim();
-    let scheme_ok = url.starts_with("http://") || url.starts_with("https://");
+    let scheme_ok = ["http://", "https://", "ftp://"]
+        .iter()
+        .any(|p| url.get(..p.len()).is_some_and(|s| s.eq_ignore_ascii_case(p)));
     if !scheme_ok || url.len() < 10 || url.contains(char::is_whitespace) {
-        return Err(Error::Invalid(format!("not an http(s) link: {raw:?}")));
+        return Err(Error::Invalid(format!("not an http(s) or ftp link: {raw:?}")));
     }
     Ok(url.to_owned())
 }

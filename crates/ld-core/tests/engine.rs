@@ -428,3 +428,30 @@ async fn named_target_keeps_an_existing_file_and_numbers_the_new_one() {
     assert_eq!(std::fs::read(dir.path().join("setup.tar.gz")).unwrap(), b"old");
     assert_eq!(std::fs::read(&second).unwrap(), data);
 }
+
+#[tokio::test]
+async fn manual_proxy_is_used() {
+    let data = body(10_000, 5);
+    let (_srv, url) = Server::new(data).start().await;
+    let dir = tempfile::tempdir().unwrap();
+    // Nothing listens on port 9: going through this "proxy" must fail.
+    let opts = DownloadOptions {
+        proxy: ld_core::Proxy::Url("http://127.0.0.1:9".into()),
+        max_retries: 0,
+        ..fast_opts()
+    };
+    let err = Downloader::new(opts)
+        .unwrap()
+        .download(&url, Target::Dir(dir.path().into()), Progress::new())
+        .await;
+    assert!(err.is_err(), "the request should have gone to the dead proxy");
+    let direct = DownloadOptions {
+        proxy: ld_core::Proxy::None,
+        ..fast_opts()
+    };
+    Downloader::new(direct)
+        .unwrap()
+        .download(&url, Target::Dir(dir.path().into()), Progress::new())
+        .await
+        .unwrap();
+}

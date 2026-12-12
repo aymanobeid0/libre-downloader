@@ -52,6 +52,19 @@ pub struct DownloadOptions {
     pub limiters: Vec<Arc<RateLimiter>>,
     /// Abort a connection that receives nothing for this long.
     pub read_timeout: Duration,
+    pub proxy: Proxy,
+}
+
+/// How HTTP(S) requests reach the server.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum Proxy {
+    /// The system's proxy settings (and `HTTP(S)_PROXY` variables).
+    #[default]
+    System,
+    /// Connect directly.
+    None,
+    /// `http://`, `https://` or `socks5://` URL, optionally with credentials.
+    Url(String),
 }
 
 impl Default for DownloadOptions {
@@ -69,6 +82,7 @@ impl Default for DownloadOptions {
             connect_timeout: Duration::from_secs(20),
             limiters: Vec::new(),
             read_timeout: Duration::from_secs(30),
+            proxy: Proxy::System,
         }
     }
 }
@@ -89,9 +103,9 @@ pub enum Target {
 #[derive(Debug, Default)]
 pub struct Progress {
     total: AtomicU64,
-    downloaded: AtomicU64,
-    connections: AtomicUsize,
-    resumed_from: AtomicU64,
+    pub(crate) downloaded: AtomicU64,
+    pub(crate) connections: AtomicUsize,
+    pub(crate) resumed_from: AtomicU64,
     output: OnceLock<PathBuf>,
     segments: Mutex<Vec<crate::state::Segment>>,
 }
@@ -163,7 +177,13 @@ impl Downloader {
                 HeaderValue::from_str(v.trim()).with_context(|| format!("bad value for header {k}"))?,
             );
         }
-        let client = Client::builder()
+        let mut builder = Client::builder();
+        match &opts.proxy {
+            Proxy::System => {}
+            Proxy::None => builder = builder.no_proxy(),
+            Proxy::Url(url) => builder = builder.proxy(reqwest::Proxy::all(url).context("bad proxy address")?),
+        }
+        let client = builder
             .user_agent(opts.user_agent.clone())
             .default_headers(headers)
             .connect_timeout(opts.connect_timeout)
@@ -178,14 +198,19 @@ impl Downloader {
 
     /// Download `url` to `target` and return the final file path.
     pub async fn download(&self, url: &str, target: Target, progress: Arc<Progress>) -> Result<PathBuf> {
-        let remote = self.probe(url).await?;
+        let ftp = crate::ftp::is_ftp(url);
+        let remote = if ftp {
+            crate::ftp::probe(url, &self.opts).await?
+        } else {
+            self.probe(url).await?
+        };
         info!(
             url = %remote.final_url,
             size = ?remote.total_size,
             ranges = remote.accepts_ranges,
             "probed"
         );
-        let paths = self.resolve_paths(&target, &remote)?;
+        let paths = self.resolve_paths(&target, &remote, ftp)?;
         let _ = progress.output.set(paths.output.clone());
         if let Some(parent) = paths.output.parent().filter(|p| !p.as_os_str().is_empty()) {
             tokio::fs::create_dir_all(parent).await?;
@@ -195,6 +220,7 @@ impl Downloader {
         }
 
         match (remote.accepts_ranges, remote.total_size) {
+            _ if ftp => crate::ftp::fetch(&remote.final_url, remote.total_size, &paths, &progress, &self.opts).await?,
             (true, Some(total)) if total > 0 => self.segmented(url, &remote, total, &paths, &progress).await?,
             _ => self.single_stream(&remote, &paths, &progress).await?,
         }
@@ -216,7 +242,8 @@ impl Downloader {
         Ok(paths.output)
     }
 
-    fn resolve_paths(&self, target: &Target, remote: &RemoteInfo) -> Result<Paths> {
+    /// `part_resumes`: a leftover `.part` file alone can be continued (FTP).
+    fn resolve_paths(&self, target: &Target, remote: &RemoteInfo, part_resumes: bool) -> Result<Paths> {
         match target {
             Target::File(path) => {
                 let paths = Paths::for_output(path.clone());
@@ -228,8 +255,8 @@ impl Downloader {
                 }
                 Ok(paths)
             }
-            Target::Dir(dir) => Ok(unique_in(dir, &remote.filename)),
-            Target::Named { dir, name } => Ok(unique_in(dir, name)),
+            Target::Dir(dir) => Ok(unique_in(dir, &remote.filename, part_resumes)),
+            Target::Named { dir, name } => Ok(unique_in(dir, name, part_resumes)),
         }
     }
 
@@ -513,7 +540,7 @@ fn check_status(status: StatusCode, expected: StatusCode) -> Result<(), SegmentE
     }
 }
 
-fn backoff(opts: &DownloadOptions, failures: u32) -> Duration {
+pub(crate) fn backoff(opts: &DownloadOptions, failures: u32) -> Duration {
     let factor = 2u32.saturating_pow(failures.saturating_sub(1).min(16));
     opts.retry_base_delay.saturating_mul(factor).min(opts.retry_max_delay)
 }
@@ -632,7 +659,7 @@ async fn flush(
     Ok(*write_pos < end)
 }
 
-async fn throttle(limiters: &[Arc<RateLimiter>], n: usize) {
+pub(crate) async fn throttle(limiters: &[Arc<RateLimiter>], n: usize) {
     for l in limiters {
         l.acquire(n).await;
     }
@@ -677,8 +704,8 @@ async fn rename_with_retry(from: &Path, to: &Path) -> Result<()> {
 /// archive extensions together: "a.tar.gz" -> ("a", ".tar.gz").
 /// `dir/name`, or "name (1).ext", "name (2).ext"... (like browsers) when that
 /// file already exists. A path with saved progress is ours to resume.
-fn unique_in(dir: &Path, name: &str) -> Paths {
-    let free = |p: &Paths| p.state.exists() || (!p.output.exists() && !p.part.exists());
+fn unique_in(dir: &Path, name: &str, part_resumes: bool) -> Paths {
+    let free = |p: &Paths| p.state.exists() || (!p.output.exists() && (part_resumes || !p.part.exists()));
     let first = Paths::for_output(dir.join(name));
     if free(&first) {
         return first;

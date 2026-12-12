@@ -26,10 +26,15 @@ export function useDaemonEvents() {
         case "added":
           patch((l) => (l.some((d) => d.id === ev.download.id) ? l : [...l, ev.download]));
           break;
-        case "updated":
+        case "updated": {
+          const before = qc.getQueryData<Download[]>(DOWNLOADS_KEY)?.find((d) => d.id === ev.download.id);
+          if (ev.download.status === "completed" && before && before.status !== "completed") {
+            useUi.getState().markDone(ev.download.id);
+          }
           patch((l) => l.map((d) => (d.id === ev.download.id ? ev.download : d)));
           if (ev.download.status !== "running") setLive(ev.download.id, null);
           break;
+        }
         case "removed":
           patch((l) => l.filter((d) => d.id !== ev.id));
           setLive(ev.id, null);

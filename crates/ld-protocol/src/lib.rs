@@ -125,6 +125,109 @@ pub struct Settings {
     pub connections: u32,
     /// Global speed limit in bytes per second; 0 = unlimited.
     pub speed_limit: u64,
+    /// When the queue may run (off by default).
+    pub schedule: Schedule,
+    /// How HTTP(S) downloads reach the internet.
+    pub proxy: ProxySettings,
+}
+
+/// A daily time window for the queue. Outside it, queued downloads wait;
+/// when it ends, running ones go back to the queue (and continue next time).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(default)]
+pub struct Schedule {
+    pub enabled: bool,
+    /// Local time the window opens, "HH:MM".
+    pub start: String,
+    /// Local time it closes, "HH:MM". Before `start` means the next day;
+    /// empty or equal to `start` means 24 hours.
+    pub stop: String,
+    /// Days it may open, 0 = Monday … 6 = Sunday. Empty = every day.
+    pub days: Vec<u8>,
+    /// What to do once the queue is empty after a scheduled run.
+    pub when_done: WhenDone,
+}
+
+impl Default for Schedule {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            start: "02:00".into(),
+            stop: "08:00".into(),
+            days: Vec::new(),
+            when_done: WhenDone::Nothing,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum WhenDone {
+    #[default]
+    Nothing,
+    Sleep,
+    Shutdown,
+}
+
+/// "HH:MM" → minutes after midnight.
+pub fn parse_hhmm(s: &str) -> Option<u32> {
+    let (h, m) = s.trim().split_once(':')?;
+    let (h, m): (u32, u32) = (h.parse().ok()?, m.parse().ok()?);
+    (h < 24 && m < 60).then_some(h * 60 + m)
+}
+
+impl Schedule {
+    /// Is the queue allowed to run at this local time? `weekday` is 0 = Monday,
+    /// `minute` is minutes after midnight. Always true when disabled.
+    pub fn allows(&self, weekday: u8, minute: u32) -> bool {
+        if !self.enabled {
+            return true;
+        }
+        let Some(start) = parse_hhmm(&self.start) else {
+            return true;
+        };
+        let len = match parse_hhmm(&self.stop) {
+            Some(stop) if stop != start => (stop + 1440 - start) % 1440,
+            _ => 1440,
+        };
+        let day_ok = |d: u8| self.days.is_empty() || self.days.contains(&d);
+        // A window that opened today, or yesterday and runs past midnight.
+        (day_ok(weekday) && minute >= start && minute - start < len)
+            || (day_ok((weekday + 6) % 7) && minute + 1440 - start < len)
+    }
+
+    pub fn validate(&self) -> Result<(), String> {
+        if parse_hhmm(&self.start).is_none() {
+            return Err(format!("bad start time {:?} (use HH:MM)", self.start));
+        }
+        if !self.stop.trim().is_empty() && parse_hhmm(&self.stop).is_none() {
+            return Err(format!("bad stop time {:?} (use HH:MM)", self.stop));
+        }
+        if self.days.iter().any(|&d| d > 6) {
+            return Err("days are 0 (Monday) to 6 (Sunday)".into());
+        }
+        Ok(())
+    }
+}
+
+/// Proxy for HTTP(S) downloads.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
+#[serde(default)]
+pub struct ProxySettings {
+    pub mode: ProxyMode,
+    /// For `manual`: `http://host:port`, `https://…` or `socks5://host:port`,
+    /// optionally with `user:password@`.
+    pub url: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum ProxyMode {
+    /// Whatever the system is set to (Windows/macOS settings, or env vars).
+    #[default]
+    System,
+    None,
+    Manual,
 }
 
 impl Default for Settings {
@@ -139,6 +242,8 @@ impl Default for Settings {
             max_parallel: 3,
             connections: 8,
             speed_limit: 0,
+            schedule: Schedule::default(),
+            proxy: ProxySettings::default(),
         }
     }
 }
@@ -189,6 +294,50 @@ pub struct ApiError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn schedule_windows() {
+        let at = |h: u32, m: u32| h * 60 + m;
+        let mut s = Schedule {
+            enabled: true,
+            start: "02:00".into(),
+            stop: "08:00".into(),
+            ..Schedule::default()
+        };
+        assert!(!s.allows(0, at(1, 59)));
+        assert!(s.allows(0, at(2, 0)));
+        assert!(s.allows(0, at(7, 59)));
+        assert!(!s.allows(0, at(8, 0)));
+        // Past midnight: 23:00–07:00, only on Fridays (4).
+        s.start = "23:00".into();
+        s.stop = "07:00".into();
+        s.days = vec![4];
+        assert!(s.allows(4, at(23, 30)));
+        assert!(
+            s.allows(5, at(6, 59)),
+            "Friday's window continues into Saturday morning"
+        );
+        assert!(!s.allows(5, at(23, 30)), "but doesn't open on Saturday");
+        assert!(!s.allows(4, at(6, 0)), "Friday morning belongs to Thursday's window");
+        // No stop: 24 hours from the start.
+        s.stop = String::new();
+        s.days.clear();
+        assert!(s.allows(2, at(22, 59)) && s.allows(2, at(0, 0)));
+        s.enabled = false;
+        assert!(s.allows(0, 0));
+    }
+
+    #[test]
+    fn schedule_validation_and_parsing() {
+        assert_eq!(parse_hhmm("07:30"), Some(450));
+        assert_eq!(parse_hhmm("24:00"), None);
+        let bad = Schedule {
+            start: "7pm".into(),
+            ..Schedule::default()
+        };
+        assert!(bad.validate().is_err());
+        assert!(Schedule::default().validate().is_ok());
+    }
 
     #[test]
     fn event_json_shape() {

@@ -20,7 +20,11 @@ export function NavBar() {
           <NavLink key={f} to={`/d/${f}`} className={`nav-tab tint-${f}`}>
             <span className="nav-icon">
               <Icon name={f} />
-              {n > 0 && <span className="badge">{n}</span>}
+              {n > 0 && (
+                <span className="badge" key={n}>
+                  {n}
+                </span>
+              )}
             </span>
             <span className="nav-label">{t(`nav.${f}`)}</span>
           </NavLink>

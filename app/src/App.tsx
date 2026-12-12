@@ -1,4 +1,4 @@
-import { createHashRouter, Navigate, Outlet, RouterProvider } from "react-router";
+import { createHashRouter, Navigate, Outlet, RouterProvider, useLocation } from "react-router";
 import { AddDialog } from "./components/AddDialog";
 import { NavBar } from "./components/NavBar";
 import { StatusBar } from "./components/StatusBar";
@@ -10,12 +10,16 @@ import { DownloadWindow } from "./pages/DownloadWindow";
 
 function Shell() {
   useDaemonEvents();
+  const { pathname } = useLocation();
   return (
     <div className="shell">
       <TopBar />
       <NavBar />
       <main className="main">
-        <Outlet />
+        {/* Keyed by page so each page fades in. */}
+        <div className="page-anim" key={pathname}>
+          <Outlet />
+        </div>
       </main>
       <StatusBar />
       <AddDialog />

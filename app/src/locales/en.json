@@ -84,7 +84,27 @@
     "language": "Language",
     "save": "Save",
     "saved": "Saved",
-    "port": "Service port: {{port}} (change it in config.toml)"
+    "port": "Service port: {{port}} (change it in config.toml)",
+    "general": "General",
+    "schedule": "Schedule",
+    "scheduleOn": "Only download during set hours",
+    "scheduleHint": "Queued downloads wait for this window. When it ends, running ones pause and continue next time.",
+    "start": "Start at",
+    "stop": "Stop at",
+    "stopHint": "Leave empty to run until done",
+    "days": "Days",
+    "everyDay": "Every day",
+    "whenDone": "When the queue is done",
+    "nothing": "Do nothing",
+    "sleep": "Put the computer to sleep",
+    "shutdown": "Shut down the computer",
+    "proxy": "Proxy",
+    "proxySystem": "Use the system's proxy",
+    "proxyNone": "No proxy",
+    "proxyManual": "Manual",
+    "proxyUrl": "Proxy address",
+    "proxyHint": "http://host:port or socks5://host:port (user:password@ allowed). FTP links don't use the proxy.",
+    "appearance": "Appearance"
   },
   "bar": {
     "speed": "Total speed",
@@ -92,7 +112,8 @@
     "queued": "{{count}} queued",
     "online": "Service connected",
     "offline": "Service not running",
-    "connecting": "Connecting…"
+    "connecting": "Connecting…",
+    "waiting": "Scheduled: starts at {{time}}"
   },
   "theme": {
     "theme": "Appearance",
@@ -113,5 +134,14 @@
     "close": "Close",
     "hide": "Hide (keeps downloading)",
     "gone": "This download was removed."
-  }
+  },
+  "daysShort": [
+    "Mon",
+    "Tue",
+    "Wed",
+    "Thu",
+    "Fri",
+    "Sat",
+    "Sun"
+  ]
 }

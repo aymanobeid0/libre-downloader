@@ -151,7 +151,9 @@ fn ping(data: &DataDir) -> Result<Reply> {
 fn add(a: &AddFromBrowser, data: &DataDir) -> Result<Reply> {
     let req = a.to_add()?;
     let ep = local::ensure_daemon(data)?;
-    let res = reqwest::blocking::Client::new()
+    let res = reqwest::blocking::Client::builder()
+        .no_proxy() // the daemon is local
+        .build()?
         .post(format!("{}/v1/downloads", ep.base_url()))
         .bearer_auth(&ep.token)
         .json(&req)

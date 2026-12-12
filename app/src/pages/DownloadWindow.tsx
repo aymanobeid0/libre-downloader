@@ -3,6 +3,7 @@ import { useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { openPath, revealItemInDir } from "@tauri-apps/plugin-opener";
+import { Confetti } from "../components/Confetti";
 import { Icon } from "../components/icons";
 import { SegmentBar } from "../components/SegmentBar";
 import { api } from "../lib/api";
@@ -22,6 +23,7 @@ export function DownloadWindow() {
   const d = data.find((x) => x.id === id);
   const live = useUi((s) => s.live[id]);
   const conn = useUi((s) => s.conn);
+  const celebrate = useUi((s) => !!s.justDone[id]);
   const pause = useDownloadAction(api.pause);
   const resume = useDownloadAction(api.resume);
   const [confirmCancel, setConfirmCancel] = useState(false);
@@ -56,8 +58,9 @@ export function DownloadWindow() {
   return (
     <div className={`dlwin status-${d.status}`}>
       <header className="dlwin-head">
-        <span className={`file-icon big tint-${cat}`}>
-          <Icon name={cat} size={26} />
+        <span className={`file-icon big tint-${cat}${running ? " pulsing" : ""}${done ? " done" : ""}`}>
+          <Icon name={done ? "completed" : cat} size={26} />
+          {celebrate && <Confetti />}
         </span>
         <div className="dlwin-title">
           <bdi className="name" title={name}>

@@ -16,7 +16,7 @@ ld-store = { path = "crates/ld-store" }
 anyhow = "1"
 thiserror = "2"
 tokio = { version = "1", features = ["full"] }
-reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream", "http2"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream", "http2", "system-proxy", "socks"] }
 futures-util = "0.3"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -32,6 +32,8 @@ axum = { version = "0.8", features = ["ws"] }
 toml = "1"
 dirs = "7"
 getrandom = "0.4"
+suppaftp = { version = "13", default-features = false, features = ["tokio"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 tempfile = "3"
 
 [profile.release]
