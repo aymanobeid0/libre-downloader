@@ -387,3 +387,25 @@ async fn missing_file_fails_without_retrying_forever() {
     .unwrap_err();
     assert!(format!("{err:#}").contains("404"), "{err:#}");
 }
+
+#[tokio::test]
+async fn speed_limit_is_respected() {
+    let data = body(400_000, 10);
+    let (_srv, url) = Server::new(data.clone()).start().await;
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("out.bin");
+    // 200 KB/s with a one-second burst: 400 KB should take about one second.
+    let opts = DownloadOptions {
+        limiters: vec![ld_core::RateLimiter::new(200_000)],
+        ..fast_opts()
+    };
+    let t = std::time::Instant::now();
+    Downloader::new(opts)
+        .unwrap()
+        .download(&url, Target::File(out.clone()), Progress::new())
+        .await
+        .unwrap();
+    let e = t.elapsed();
+    assert!(e >= Duration::from_millis(800), "too fast for the limit: {e:?}");
+    assert_eq!(std::fs::read(&out).unwrap(), data);
+}

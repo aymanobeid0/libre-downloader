@@ -17,7 +17,9 @@
 
 pub mod engine;
 pub mod probe;
+pub mod ratelimit;
 pub mod state;
 
 pub use engine::{ChecksumMismatch, DownloadOptions, Downloader, Paths, Progress, Target, sha256_file};
 pub use probe::RemoteInfo;
+pub use ratelimit::RateLimiter;

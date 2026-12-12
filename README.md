@@ -30,8 +30,9 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Status · الحالة
 
-Phase 1: the download engine (`ld-core`) and a command-line client (`ld`).
-The background service and the desktop app come next.
+Phase 2: the background service (`ld-daemon`) with a queue, priorities,
+speed limits and a local API, plus the `ld` command-line client.
+The desktop app comes next.
 
 ## Try it · جرّبه
 
@@ -45,11 +46,30 @@ cargo build --release
 Press Ctrl+C to pause; run the same command again to resume.
 اضغط Ctrl+C للإيقاف المؤقت، وشغّل نفس الأمر مرة ثانية للاستئناف.
 
+### With the background service · مع الخدمة الخلفية
+
+```sh
+./target/release/ld-daemon            # keep it running (Ctrl+C stops it; downloads resume next start)
+./target/release/ld add URL           # queue a download
+./target/release/ld add URL -p 10     # higher priority starts first
+./target/release/ld list
+./target/release/ld pause 3
+./target/release/ld resume 3
+./target/release/ld rm 3 --delete-file
+```
+
+Settings live in `config.toml` in the data folder
+(`%APPDATA%\LibreDownloader` on Windows): `max_parallel` (default 3),
+`connections` (8), `speed_limit` in bytes/s (0 = none), `download_dir`, `port` (47615).
+
 ## Repository layout
 
 | Path | What |
 | --- | --- |
 | `crates/ld-core` | Download engine: probe, segments, dynamic splitting, resume, retries, checksum |
+| `crates/ld-protocol` | Types shared by the daemon and its clients; settings and data folder |
+| `crates/ld-store` | SQLite storage (`library.db`) |
+| `crates/ld-daemon` | Background service: queue, priorities, speed limits, REST + WebSocket API |
 | `crates/ld-cli` | `ld` command-line client |
 | `docs/` | Architecture document |
 

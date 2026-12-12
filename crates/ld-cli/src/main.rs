@@ -1,7 +1,9 @@
 //! `ld`: command-line client for Libre Downloader.
 //!
-//! For now it drives the `ld-core` engine directly. Once the daemon exists it
-//! will also be able to talk to it.
+//! `ld get` drives the engine directly, without the daemon. The other
+//! commands (`add`, `list`, `pause`...) control a running `ld-daemon`.
+
+mod remote;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -50,6 +52,37 @@ enum Command {
         #[arg(long)]
         overwrite: bool,
     },
+    /// Add a download to the daemon's queue
+    Add {
+        url: String,
+        /// Save into this directory (default: the daemon's download folder)
+        #[arg(short, long)]
+        dir: Option<PathBuf>,
+        /// Higher starts first
+        #[arg(short, long)]
+        priority: Option<i64>,
+        /// Parallel connections (1-32)
+        #[arg(short, long)]
+        connections: Option<u32>,
+        /// Add without starting
+        #[arg(long)]
+        paused: bool,
+    },
+    /// List the daemon's downloads
+    List,
+    /// Pause a download
+    Pause { id: i64 },
+    /// Resume a paused or failed download
+    Resume { id: i64 },
+    /// Remove a download from the list
+    Rm {
+        id: i64,
+        /// Also delete the file (or the partial file)
+        #[arg(long)]
+        delete_file: bool,
+    },
+    /// Show the daemon's settings
+    Settings,
     /// Show what the server reports about a URL without downloading it
     Info { url: String },
     /// Print the SHA-256 of a local file
@@ -110,6 +143,54 @@ async fn run(cmd: Command) -> Result<ExitCode> {
                 None => Target::Dir(dir.unwrap_or_else(|| PathBuf::from("."))),
             };
             get(url, target, opts).await
+        }
+        Command::Add {
+            url,
+            dir,
+            priority,
+            connections,
+            paused,
+        } => {
+            let req = ld_protocol::AddDownload {
+                url,
+                save_dir: dir.map(|d| {
+                    std::path::absolute(d)
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .into_owned()
+                }),
+                priority,
+                connections,
+                paused,
+                ..Default::default()
+            };
+            let d = remote::Remote::connect()?.add(&req).await?;
+            println!("Added #{} ({})", d.id, d.status.as_str());
+            Ok(ExitCode::SUCCESS)
+        }
+        Command::List => {
+            remote::print_list(&remote::Remote::connect()?.list().await?);
+            Ok(ExitCode::SUCCESS)
+        }
+        Command::Pause { id } => {
+            let d = remote::Remote::connect()?.action(id, "pause").await?;
+            println!("#{} {}", d.id, d.status.as_str());
+            Ok(ExitCode::SUCCESS)
+        }
+        Command::Resume { id } => {
+            let d = remote::Remote::connect()?.action(id, "resume").await?;
+            println!("#{} {}", d.id, d.status.as_str());
+            Ok(ExitCode::SUCCESS)
+        }
+        Command::Rm { id, delete_file } => {
+            remote::Remote::connect()?.remove(id, delete_file).await?;
+            println!("Removed #{id}");
+            Ok(ExitCode::SUCCESS)
+        }
+        Command::Settings => {
+            let s = remote::Remote::connect()?.settings().await?;
+            println!("{}", serde_json::to_string_pretty(&s)?);
+            Ok(ExitCode::SUCCESS)
         }
         Command::Info { url } => {
             let info = Downloader::new(DownloadOptions::default())?.probe(&url).await?;
