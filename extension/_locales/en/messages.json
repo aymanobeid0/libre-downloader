@@ -1,0 +1,60 @@
+{
+  "extName": {
+    "message": "Libre Downloader"
+  },
+  "extDescription": {
+    "message": "Send downloads to Libre Downloader: faster, resumable, many connections."
+  },
+  "menuDownload": {
+    "message": "Download with Libre Downloader"
+  },
+  "sentTitle": {
+    "message": "Sent to Libre Downloader"
+  },
+  "failedTitle": {
+    "message": "Couldn't send to Libre Downloader"
+  },
+  "errNoHost": {
+    "message": "The Libre Downloader app isn't set up on this computer. The browser will download it instead."
+  },
+  "badgeOff": {
+    "message": "off"
+  },
+  "statusChecking": {
+    "message": "Checking…"
+  },
+  "statusOk": {
+    "message": "Connected to Libre Downloader"
+  },
+  "statusIdle": {
+    "message": "Ready (the app starts with the first download)"
+  },
+  "statusMissing": {
+    "message": "Libre Downloader app not found"
+  },
+  "helpInstall": {
+    "message": "Open the Libre Downloader app once, or run “ld-native-host install” from its folder, then reopen this window."
+  },
+  "captureLabel": {
+    "message": "Catch downloads from the browser"
+  },
+  "minSizeLabel": {
+    "message": "Only files bigger than (MB)"
+  },
+  "extsLabel": {
+    "message": "File types to catch"
+  },
+  "openApp": {
+    "message": "Open Libre Downloader"
+  },
+  "resetDefaults": {
+    "message": "Reset"
+  },
+  "hintMenu": {
+    "message": "Tip: right-click any link and pick “Download with Libre Downloader”."
+  },
+  "langCode": {
+    "message": "en",
+    "description": "Language code of this translation; not shown"
+  }
+}

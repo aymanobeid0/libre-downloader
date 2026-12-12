@@ -1,0 +1,23 @@
+[package]
+name = "ld-native-host"
+description = "Native messaging host linking the Libre Downloader browser extension to the daemon"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "ld-native-host"
+path = "src/main.rs"
+
+[dependencies]
+ld-protocol.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+dirs.workspace = true
+reqwest = { workspace = true, features = ["json", "blocking"] }
+
+[dev-dependencies]
+tempfile.workspace = true
