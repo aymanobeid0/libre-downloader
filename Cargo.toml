@@ -1,0 +1,32 @@
+[workspace]
+resolver = "3"
+members = ["crates/ld-core", "crates/ld-cli"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/aymanobeid0/libre-downloader"
+rust-version = "1.88"
+
+[workspace.dependencies]
+ld-core = { path = "crates/ld-core" }
+anyhow = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["full"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream", "http2"] }
+futures-util = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+hex = "0.4"
+percent-encoding = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+clap = { version = "4", features = ["derive"] }
+indicatif = "0.18"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
