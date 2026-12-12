@@ -1,12 +1,13 @@
 name: CI
 
-# Runs only on pull requests (not on every push), skips docs-only changes,
-# and cancels an older run when a newer commit arrives.
+# Paused during early development at the owner's request: runs only when
+# started by hand (Actions tab -> CI -> Run workflow). Re-enable the
+# pull_request trigger below near release.
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths-ignore: ["**.md", "docs/**", "LICENSE"]
   workflow_dispatch:
+  # pull_request:
+  #   types: [opened, synchronize, reopened, ready_for_review]
+  #   paths-ignore: ["**.md", "docs/**", "LICENSE"]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -42,7 +43,7 @@ jobs:
       - if: runner.os == 'Windows'
         run: cargo build --release -p ld-cli
       - if: runner.os == 'Windows'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: ld-windows-x64
           path: target/release/ld.exe

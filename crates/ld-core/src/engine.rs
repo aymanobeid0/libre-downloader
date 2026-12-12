@@ -90,9 +90,15 @@ pub struct Progress {
     connections: AtomicUsize,
     resumed_from: AtomicU64,
     output: OnceLock<PathBuf>,
+    segments: Mutex<Vec<crate::state::Segment>>,
 }
 
 impl Progress {
+    /// Snapshot of the segment table (empty for single-stream downloads),
+    /// refreshed a few times a second.
+    pub fn segments(&self) -> Vec<crate::state::Segment> {
+        self.segments.lock().unwrap().clone()
+    }
     pub fn new() -> Arc<Self> {
         Arc::new(Self::default())
     }
@@ -461,6 +467,7 @@ impl Shared {
         let st = self.state.lock().unwrap();
         progress.downloaded.store(st.downloaded(), Ordering::Relaxed);
         progress.connections.store(st.active(), Ordering::Relaxed);
+        *progress.segments.lock().unwrap() = st.segments.clone();
     }
     fn save(&self, path: &Path) -> Result<()> {
         let snapshot = self.state.lock().unwrap().clone();

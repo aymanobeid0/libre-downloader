@@ -169,6 +169,17 @@ pub enum Event {
     },
 }
 
+/// `GET /v1/downloads/{id}/segments`: one part of the file and how much of
+/// it is on disk, for the per-segment progress bar.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct SegmentView {
+    pub start: u64,
+    pub end: u64,
+    pub downloaded: u64,
+    /// A connection is working on it right now.
+    pub active: bool,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct ApiError {
     pub error: String,

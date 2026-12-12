@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use ld_core::{DownloadOptions, Downloader, Paths, Progress, RateLimiter, Target, probe::sanitize_filename};
 use ld_protocol::config::DataDir;
-use ld_protocol::{AddDownload, Download, DownloadId, DownloadStatus, Event, Settings, UpdateDownload};
+use ld_protocol::{AddDownload, Download, DownloadId, DownloadStatus, Event, SegmentView, Settings, UpdateDownload};
 use ld_store::{NewDownload, Store};
 use tokio::sync::{Notify, broadcast};
 use tokio::task::JoinHandle;
@@ -121,6 +121,54 @@ impl Manager {
             d.downloaded = job.progress.downloaded();
             d.total_size = job.progress.total().or(d.total_size);
         }
+    }
+
+    /// Per-segment progress: live while running, else from the state file.
+    pub async fn segments(&self, id: DownloadId) -> Result<Vec<SegmentView>> {
+        let d = self.get(id).await?;
+        let live = self.jobs.lock().unwrap().get(&id).map(|j| j.progress.segments());
+        let segments = match live {
+            Some(s) => s,
+            None => match &d.file_name {
+                Some(name) if d.status != DownloadStatus::Completed => {
+                    let paths = Paths::for_output(Path::new(&d.save_dir).join(name));
+                    ld_core::state::DownloadState::load(&paths.state)
+                        .ok()
+                        .flatten()
+                        .map(|s| s.segments)
+                        .unwrap_or_default()
+                }
+                _ => Vec::new(),
+            },
+        };
+        // Completed files, and servers without range support (one plain stream),
+        // have no segment list: show the whole file as one part.
+        if segments.is_empty()
+            && let Some(total) = d.total_size
+        {
+            let downloaded = if d.status == DownloadStatus::Completed {
+                total
+            } else {
+                d.downloaded.min(total)
+            };
+            return Ok(vec![SegmentView {
+                start: 0,
+                end: total,
+                downloaded,
+                active: d.status == DownloadStatus::Running,
+            }]);
+        }
+        let mut views: Vec<_> = segments
+            .iter()
+            .map(|s| SegmentView {
+                start: s.start,
+                end: s.end,
+                downloaded: s.downloaded(),
+                active: s.owned && !s.done(),
+            })
+            .collect();
+        views.sort_by_key(|v| v.start);
+        Ok(views)
     }
 
     pub fn settings(&self) -> Settings {
