@@ -1,6 +1,6 @@
 import { createHashRouter, Navigate, Outlet, RouterProvider } from "react-router";
 import { AddDialog } from "./components/AddDialog";
-import { Sidebar } from "./components/Sidebar";
+import { NavBar } from "./components/NavBar";
 import { StatusBar } from "./components/StatusBar";
 import { TopBar } from "./components/TopBar";
 import { useDaemonEvents } from "./lib/events";
@@ -12,7 +12,7 @@ function Shell() {
   return (
     <div className="shell">
       <TopBar />
-      <Sidebar />
+      <NavBar />
       <main className="main">
         <Outlet />
       </main>

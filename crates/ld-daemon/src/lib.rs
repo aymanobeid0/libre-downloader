@@ -22,6 +22,7 @@ pub struct Daemon {
     pub manager: Arc<Manager>,
     server: tokio::task::JoinHandle<std::io::Result<()>>,
     scheduler: tokio::task::JoinHandle<()>,
+    stop: Arc<tokio::sync::Notify>,
 }
 
 impl Daemon {
@@ -36,9 +37,11 @@ impl Daemon {
             .await
             .context("binding the API port (is another daemon already running?)")?;
         let addr = listener.local_addr()?;
+        let stop = Arc::new(tokio::sync::Notify::new());
         let app = api::router(api::AppState {
             manager: manager.clone(),
             token: token.into(),
+            stop: stop.clone(),
         });
         let server = tokio::spawn(async move { axum::serve(listener, app).await });
         let scheduler = tokio::spawn(manager.clone().run_scheduler());
@@ -48,7 +51,13 @@ impl Daemon {
             manager,
             server,
             scheduler,
+            stop,
         })
+    }
+
+    /// Resolves when a client asks the service to stop (`POST /v1/shutdown`).
+    pub async fn stop_requested(&self) {
+        self.stop.notified().await
     }
 
     /// Stop the API and every download; running downloads resume on next start.

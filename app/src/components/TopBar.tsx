@@ -1,4 +1,6 @@
+import { NavLink } from "react-router";
 import { useTranslation } from "react-i18next";
+import { Icon } from "./icons";
 import { api } from "../lib/api";
 import { useDownloads } from "../lib/hooks";
 import { useUi } from "../lib/store";
@@ -30,6 +32,9 @@ export function TopBar() {
         <button className="ghost" onClick={() => i18n.changeLanguage(i18n.language === "ar" ? "en" : "ar")}>
           {t("top.lang")}
         </button>
+        <NavLink to="/settings" className="icon-btn" title={t("nav.settings")} aria-label={t("nav.settings")}>
+          <Icon name="settings" />
+        </NavLink>
       </div>
     </header>
   );

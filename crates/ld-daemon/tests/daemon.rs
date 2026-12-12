@@ -465,3 +465,22 @@ async fn cors_preflight_for_the_app_and_segments_endpoint() {
     );
     d.shutdown().await;
 }
+
+#[tokio::test]
+async fn shutdown_request_needs_token_and_signals_stop() {
+    let tmp = tempfile::tempdir().unwrap();
+    let data = DataDir::at(tmp.path());
+    let d = start(&data).await;
+    let c = Client::new(&d, &data);
+    let url = format!("{}/shutdown", c.base);
+    assert_eq!(
+        c.http.post(&url).send().await.unwrap().status(),
+        StatusCode::UNAUTHORIZED
+    );
+    let r = c.req(reqwest::Method::POST, "/shutdown").send().await.unwrap();
+    assert_eq!(r.status(), StatusCode::ACCEPTED);
+    tokio::time::timeout(Duration::from_secs(2), d.stop_requested())
+        .await
+        .expect("stop was not signalled");
+    d.shutdown().await;
+}

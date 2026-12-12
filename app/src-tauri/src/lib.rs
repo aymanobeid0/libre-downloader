@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, bail};
 use ld_protocol::config::DataDir;
 use serde::Serialize;
-use tauri::menu::{Menu, MenuItem};
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, WindowEvent, Wry};
 
@@ -26,6 +26,14 @@ struct Connection {
 struct TrayItems {
     show: MenuItem<Wry>,
     quit: MenuItem<Wry>,
+    quit_stop: MenuItem<Wry>,
+}
+
+fn tray_labels(lang: &str) -> [&'static str; 3] {
+    match lang {
+        "ar" => ["إظهار النافذة", "خروج (التحميلات تكمل بالخلفية)", "خروج وإيقاف التحميلات"],
+        _ => ["Show window", "Quit (downloads continue)", "Quit and stop downloads"],
+    }
 }
 
 /// Where the service listens and its token. Starts the service first when needed.
@@ -44,12 +52,10 @@ async fn connection() -> Result<Connection, String> {
 
 #[tauri::command]
 fn set_language(lang: String, items: tauri::State<'_, TrayItems>) {
-    let (show, quit) = match lang.as_str() {
-        "ar" => ("إظهار النافذة", "إغلاق الواجهة"),
-        _ => ("Show window", "Quit"),
-    };
+    let [show, quit, quit_stop] = tray_labels(&lang);
     let _ = items.show.set_text(show);
     let _ = items.quit.set_text(quit);
+    let _ = items.quit_stop.set_text(quit_stop);
 }
 
 fn connect_daemon() -> anyhow::Result<Connection> {
@@ -72,6 +78,31 @@ fn connect_daemon() -> anyhow::Result<Connection> {
     })
 }
 
+/// Ask the service to stop. Running downloads are saved and resume next start.
+fn stop_daemon() -> anyhow::Result<()> {
+    use std::io::{Read, Write};
+    let data = DataDir::default_location()?;
+    let port = data.load_settings()?.port;
+    let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+    if !reachable(addr) {
+        return Ok(());
+    }
+    let token = data.read_token()?;
+    let mut s = TcpStream::connect_timeout(&addr, Duration::from_secs(1))?;
+    s.set_read_timeout(Some(Duration::from_secs(3)))?;
+    write!(
+        s,
+        "POST /v1/shutdown HTTP/1.1\r\nHost: {addr}\r\nAuthorization: Bearer {token}\r\n\
+         Content-Length: 0\r\nConnection: close\r\n\r\n"
+    )?;
+    let mut reply = [0u8; 16];
+    let n = s.read(&mut reply)?;
+    if !reply[..n].starts_with(b"HTTP/1.1 202") {
+        bail!("the service refused to stop");
+    }
+    Ok(())
+}
+
 fn reachable(addr: SocketAddr) -> bool {
     TcpStream::connect_timeout(&addr, Duration::from_millis(300)).is_ok()
 }
@@ -91,8 +122,8 @@ fn daemon_path() -> PathBuf {
     name.into()
 }
 
-/// Start the service in the background. It keeps running after the window
-/// closes, so downloads go on; the next app launch just connects to it.
+/// Start the service in the background. It keeps running after the app quits
+/// (unless the user picks "quit and stop downloads"), so downloads go on.
 fn spawn_daemon() -> anyhow::Result<()> {
     let path = daemon_path();
     let mut cmd = Command::new(&path);
@@ -124,9 +155,12 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![connection, set_language])
         .setup(|app| {
-            let show = MenuItem::with_id(app, "show", "إظهار النافذة", true, None::<&str>)?;
-            let quit = MenuItem::with_id(app, "quit", "إغلاق الواجهة", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&show, &quit])?;
+            let [l_show, l_quit, l_stop] = tray_labels("ar");
+            let show = MenuItem::with_id(app, "show", l_show, true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", l_quit, true, None::<&str>)?;
+            let quit_stop = MenuItem::with_id(app, "quit_stop", l_stop, true, None::<&str>)?;
+            let sep = PredefinedMenuItem::separator(app)?;
+            let menu = Menu::with_items(app, &[&show, &sep, &quit, &quit_stop])?;
             let mut tray = TrayIconBuilder::with_id("main")
                 .tooltip("Libre Downloader")
                 .menu(&menu)
@@ -134,6 +168,12 @@ pub fn run() {
                 .on_menu_event(|app, event| match event.id().as_ref() {
                     "show" => show_main(app),
                     "quit" => app.exit(0),
+                    "quit_stop" => {
+                        if let Err(e) = stop_daemon() {
+                            eprintln!("could not stop the download service: {e:#}");
+                        }
+                        app.exit(0);
+                    }
                     _ => {}
                 })
                 .on_tray_icon_event(|tray, event| {
@@ -150,7 +190,7 @@ pub fn run() {
                 tray = tray.icon(icon.clone());
             }
             tray.build(app)?;
-            app.manage(TrayItems { show, quit });
+            app.manage(TrayItems { show, quit, quit_stop });
             Ok(())
         })
         // Closing the window hides it to the tray; downloads keep going.

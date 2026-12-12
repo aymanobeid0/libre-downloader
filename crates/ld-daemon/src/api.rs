@@ -25,6 +25,8 @@ use crate::manager::{Error, Manager};
 pub struct AppState {
     pub manager: Arc<Manager>,
     pub token: Arc<str>,
+    /// Signalled by `POST /v1/shutdown`.
+    pub stop: Arc<tokio::sync::Notify>,
 }
 
 /// Origins of the desktop app's webview; everything else is a web page.
@@ -48,6 +50,7 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/downloads/{id}/segments", get(segments))
         .route("/v1/settings", get(get_settings).put(put_settings))
         .route("/v1/events", get(events))
+        .route("/v1/shutdown", post(shutdown))
         .layer(middleware::from_fn_with_state(state.clone(), guard))
         // Outermost, so browser preflight requests are answered before the token check.
         .layer(
@@ -117,6 +120,13 @@ type ApiResult<T> = Result<T, Error>;
 
 async fn health() -> Json<serde_json::Value> {
     Json(serde_json::json!({ "name": "libre-downloader", "version": env!("CARGO_PKG_VERSION") }))
+}
+
+/// Stop the service (the app's "quit and stop downloads"). Running downloads
+/// are saved and resume the next time the service starts.
+async fn shutdown(State(st): State<AppState>) -> StatusCode {
+    st.stop.notify_one();
+    StatusCode::ACCEPTED
 }
 
 async fn list(State(st): State<AppState>) -> ApiResult<Json<Vec<Download>>> {

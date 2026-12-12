@@ -411,7 +411,11 @@ impl Manager {
         if self.jobs.lock().unwrap().remove(&id).is_none() {
             return;
         }
-        let _ = self.store.set_progress(id, p.downloaded(), p.total()).await;
+        // A run that failed before it even reached the server (no size known)
+        // has no progress of its own; keep what earlier runs saved.
+        if p.total().is_some() || result.is_ok() {
+            let _ = self.store.set_progress(id, p.downloaded(), p.total()).await;
+        }
         match result {
             Ok(path) => {
                 if let Some(name) = path.file_name() {

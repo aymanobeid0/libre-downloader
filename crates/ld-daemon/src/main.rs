@@ -14,7 +14,10 @@ async fn main() -> Result<()> {
     let data = DataDir::default_location()?;
     let daemon = Daemon::start(data, None).await?;
     println!("Libre Downloader daemon on http://{}  (Ctrl+C to stop)", daemon.addr);
-    tokio::signal::ctrl_c().await?;
+    tokio::select! {
+        r = tokio::signal::ctrl_c() => r?,
+        _ = daemon.stop_requested() => {}
+    }
     println!("Stopping; running downloads will resume next time.");
     daemon.shutdown().await;
     Ok(())
