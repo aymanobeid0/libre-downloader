@@ -5,7 +5,9 @@ use std::io::{self, Read, Write};
 
 use anyhow::{Context, Result, bail};
 use ld_protocol::config::DataDir;
-use ld_protocol::{AddDownload, Download, local};
+use std::time::Duration;
+
+use ld_protocol::{AddDownload, Download, MediaInfo, ProbeMedia, local};
 use serde::{Deserialize, Serialize};
 
 /// Chrome caps messages to the host at 4 GB and from it at 1 MB; ours are tiny.
@@ -44,6 +46,8 @@ pub enum Request {
     Add(AddFromBrowser),
     /// Bring up the desktop app.
     OpenApp,
+    /// What a video page offers (qualities), for the video button.
+    Probe(AddFromBrowser),
 }
 
 #[derive(Deserialize, Debug, Default, PartialEq)]
@@ -60,6 +64,9 @@ pub struct AddFromBrowser {
     pub user_agent: Option<String>,
     #[serde(default)]
     pub paused: bool,
+    /// A quality from `probe`: fetch the page's video with yt-dlp.
+    #[serde(default)]
+    pub media_format: Option<String>,
 }
 
 #[derive(Serialize, Debug, Default)]
@@ -75,6 +82,8 @@ pub struct Reply {
     pub version: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub service_running: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub media: Option<MediaInfo>,
 }
 
 impl Reply {
@@ -91,6 +100,28 @@ impl AddFromBrowser {
     /// The daemon request: browser cookies, referer and user agent become
     /// request headers so sign-in-only links work too.
     pub fn to_add(&self) -> Result<AddDownload> {
+        Ok(AddDownload {
+            url: self.url.clone(),
+            file_name: self
+                .file_name
+                .as_deref()
+                .map(|n| n.rsplit(['/', '\\']).next().unwrap_or(n).to_owned())
+                .filter(|n| !n.is_empty()),
+            headers: self.headers()?,
+            paused: self.paused,
+            media_format: self.media_format.clone(),
+            ..AddDownload::default()
+        })
+    }
+
+    pub fn to_probe(&self) -> Result<ProbeMedia> {
+        Ok(ProbeMedia {
+            url: self.url.clone(),
+            headers: self.headers()?,
+        })
+    }
+
+    fn headers(&self) -> Result<Vec<(String, String)>> {
         let scheme = self.url.split(':').next().unwrap_or_default().to_ascii_lowercase();
         if scheme != "http" && scheme != "https" {
             bail!("only http and https links can be handed over");
@@ -107,17 +138,7 @@ impl AddFromBrowser {
         push("Cookie", &self.cookies);
         push("Referer", &self.referrer);
         push("User-Agent", &self.user_agent);
-        Ok(AddDownload {
-            url: self.url.clone(),
-            file_name: self
-                .file_name
-                .as_deref()
-                .map(|n| n.rsplit(['/', '\\']).next().unwrap_or(n).to_owned())
-                .filter(|n| !n.is_empty()),
-            headers,
-            paused: self.paused,
-            ..AddDownload::default()
-        })
+        Ok(headers)
     }
 }
 
@@ -130,6 +151,7 @@ pub fn handle(body: &[u8], data: &DataDir) -> Reply {
     let result = match req {
         Request::Ping => ping(data),
         Request::Add(a) => add(&a, data),
+        Request::Probe(a) => probe(&a, data),
         Request::OpenApp => local::spawn_sibling("LibreDownloader", "LD_APP", &[]).map(|_| Reply {
             ok: true,
             ..Reply::default()
@@ -148,15 +170,17 @@ fn ping(data: &DataDir) -> Result<Reply> {
     })
 }
 
-fn add(a: &AddFromBrowser, data: &DataDir) -> Result<Reply> {
-    let req = a.to_add()?;
+/// POST to the local service (started if needed) and read the JSON answer.
+fn call<T: serde::de::DeserializeOwned>(data: &DataDir, path: &str, body: &impl Serialize) -> Result<T> {
     let ep = local::ensure_daemon(data)?;
     let res = reqwest::blocking::Client::builder()
         .no_proxy() // the daemon is local
+        // Looking at a video page can take a while (the first time it also fetches yt-dlp).
+        .timeout(Duration::from_secs(300))
         .build()?
-        .post(format!("{}/v1/downloads", ep.base_url()))
+        .post(format!("{}{path}", ep.base_url()))
         .bearer_auth(&ep.token)
-        .json(&req)
+        .json(body)
         .send()
         .context("talking to the download service")?;
     if !res.status().is_success() {
@@ -167,7 +191,20 @@ fn add(a: &AddFromBrowser, data: &DataDir) -> Result<Reply> {
             .unwrap_or_else(|_| status.to_string());
         bail!("{msg}");
     }
-    let d: Download = res.json()?;
+    Ok(res.json()?)
+}
+
+fn probe(a: &AddFromBrowser, data: &DataDir) -> Result<Reply> {
+    let media: MediaInfo = call(data, "/v1/media/probe", &a.to_probe()?)?;
+    Ok(Reply {
+        ok: true,
+        media: Some(media),
+        ..Reply::default()
+    })
+}
+
+fn add(a: &AddFromBrowser, data: &DataDir) -> Result<Reply> {
+    let d: Download = call(data, "/v1/downloads", &a.to_add()?)?;
     // Show the download's own window (starts the app if it isn't running).
     let _ = local::spawn_sibling("LibreDownloader", "LD_APP", &["--show-download", &d.id.to_string()]);
     Ok(Reply {
@@ -226,6 +263,7 @@ mod tests {
             cookies: Some("sid=1; lang=ar".into()),
             user_agent: Some("UA\r\nX-Evil: 1".into()),
             paused: false,
+            media_format: None,
         };
         let req = a.to_add().unwrap();
         assert_eq!(req.file_name.as_deref(), Some("f.iso"));

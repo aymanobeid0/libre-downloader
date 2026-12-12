@@ -22,14 +22,15 @@ async function cookieHeader(url) {
 }
 
 /** Send one download to the app. Throws with a readable message on failure. */
-async function handOver(url, { referrer, fileName } = {}) {
+async function handOver(url, { referrer, fileName, mediaFormat, type = "add" } = {}) {
   let reply;
   try {
     reply = await send({
-      type: "add",
+      type,
       url,
       referrer: referrer || undefined,
       file_name: fileName || undefined,
+      media_format: mediaFormat || undefined,
       cookies: await cookieHeader(url),
       user_agent: navigator.userAgent,
     });
@@ -96,6 +97,22 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   } catch (e) {
     notify(t("failedTitle"), e.message);
   }
+});
+
+// The video button (video.js) asks for qualities and sends the chosen one.
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (!sender.tab || !/^https?:/i.test(msg?.url || "")) return;
+  const page = sender.tab.url;
+  let job;
+  if (msg.type === "ld-probe") job = handOver(msg.url, { type: "probe", referrer: page });
+  else if (msg.type === "ld-add")
+    job = handOver(msg.url, { referrer: msg.referrer || page, fileName: msg.file_name, mediaFormat: msg.media_format });
+  else return;
+  job.then(
+    (r) => reply(r),
+    (e) => reply({ ok: false, error: e.message }),
+  );
+  return true; // answering asynchronously
 });
 
 // Badge shows when capturing is switched off.

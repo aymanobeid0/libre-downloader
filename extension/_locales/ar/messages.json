@@ -56,5 +56,32 @@
   "langCode": {
     "message": "ar",
     "description": "Language code of this translation; not shown"
+  },
+  "videoButton": {
+    "message": "تحميل"
+  },
+  "videoButtonLabel": {
+    "message": "اعرض زر تحميل على الفيديوهات"
+  },
+  "videoChecking": {
+    "message": "عم دوّر على الجودات…"
+  },
+  "videoNone": {
+    "message": "ما في فيديو بهالصفحة"
+  },
+  "videoAudio": {
+    "message": "صوت"
+  },
+  "videoFile": {
+    "message": "حمّل ملف الفيديو هاد"
+  },
+  "videoSending": {
+    "message": "عم يبعت…"
+  },
+  "videoSent": {
+    "message": "انبعت لـ Libre Downloader ✓"
+  },
+  "videoAny": {
+    "message": "فيديو"
   }
 }

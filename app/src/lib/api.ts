@@ -2,7 +2,7 @@
 // daemon listens and the token (see src-tauri `connection` command).
 
 import { invoke } from "@tauri-apps/api/core";
-import type { AddDownload, Download, SegmentView, Settings, UpdateDownload } from "./types";
+import type { AddDownload, Download, MediaInfo, SegmentView, Settings, UpdateDownload } from "./types";
 
 export interface Connection {
   base_url: string; // e.g. http://127.0.0.1:47615
@@ -73,6 +73,7 @@ export const api = {
   segments: (id: number) => call<SegmentView[]>("GET", `/downloads/${id}/segments`),
   settings: () => call<Settings>("GET", "/settings"),
   saveSettings: (s: Settings) => call<Settings>("PUT", "/settings", s),
+  probeMedia: (url: string) => call<MediaInfo>("POST", "/media/probe", { url }),
 };
 
 /** WebSocket URL for live events (browsers can't set headers, so the token goes in the query). */

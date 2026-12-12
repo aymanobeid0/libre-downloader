@@ -73,7 +73,11 @@
     "paused": "Add paused",
     "submit": "Download",
     "cancel": "Cancel",
-    "invalid": "Enter at least one http(s) link."
+    "invalid": "Enter at least one http(s) link.",
+    "findVideo": "Video page? Find qualities",
+    "probing": "Looking for qualities…",
+    "video": "Video",
+    "audio": "audio"
   },
   "settings": {
     "title": "Settings",

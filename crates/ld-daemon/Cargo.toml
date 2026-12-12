@@ -22,6 +22,7 @@ getrandom.workspace = true
 chrono.workspace = true
 hex.workspace = true
 futures-util.workspace = true
+zip.workspace = true
 tower-http = { version = "0.7", features = ["cors"] }
 
 [dev-dependencies]

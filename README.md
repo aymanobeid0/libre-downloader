@@ -119,6 +119,19 @@ All three are in the app's Settings page (or `config.toml` in the data folder).
 - **FTP.** `ftp://user:password@host/path/file` (anonymous without a user).
   One connection, resumed with `REST`. FTP links don't use the proxy.
 
+### Videos · الفيديو
+
+Hover a video in the browser and click the green **Download** badge to pick a
+quality (1080p, 720p, ... or audio as M4A/MP3); or paste a video page link in
+"Add URL". This uses [yt-dlp](https://github.com/yt-dlp/yt-dlp), which works
+with YouTube and many other sites. The service downloads yt-dlp into its data
+folder (`tools/`) the first time and updates it on each start; on Windows it
+also fetches ffmpeg (about 90 MB, once) to join video and audio. On Linux and
+macOS install ffmpeg yourself (`apt install ffmpeg`, `brew install ffmpeg`).
+Video downloads pause and resume like any other. The badge can be turned off
+in the extension's popup. (Chrome's web store doesn't allow YouTube
+downloaders, so the extension is loaded unpacked.)
+
 ## Repository layout
 
 | Path | What |
