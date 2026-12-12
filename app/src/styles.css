@@ -183,14 +183,27 @@ button:focus-visible {
   color: var(--text);
 }
 .nav-tab.active {
-  background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--text);
   font-weight: 600;
 }
 .nav-icon {
   position: relative;
   display: grid;
   place-items: center;
+  inline-size: 34px;
+  block-size: 30px;
+  border-radius: 9px;
+  color: var(--tint);
+  background: color-mix(in srgb, var(--tint) 14%, transparent);
+  transition: background 0.15s, color 0.15s;
+}
+.nav-tab:hover .nav-icon {
+  background: color-mix(in srgb, var(--tint) 24%, transparent);
+}
+.nav-tab.active .nav-icon {
+  background: var(--tint);
+  color: #fff;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--tint) 45%, transparent);
 }
 .badge {
   position: absolute;
@@ -199,21 +212,51 @@ button:focus-visible {
   min-inline-size: 17px;
   padding-inline: 4px;
   border-radius: 9px;
-  background: var(--muted);
-  color: var(--panel);
   font-size: 10px;
   font-weight: 600;
   line-height: 16px;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-.nav-tab.active .badge {
-  background: var(--accent);
+.badge {
+  background: var(--tint);
   color: #fff;
+  box-shadow: 0 0 0 2px var(--panel);
 }
-.nav-tab.alert .badge {
-  background: var(--danger);
-  color: #fff;
+
+/* One colour per filter / file type. */
+.tint-all { --tint: #0f9d7a; }
+.tint-active { --tint: #2f80ed; }
+.tint-queued { --tint: #e0a12b; }
+.tint-paused { --tint: #8a94a6; }
+.tint-completed { --tint: #22a861; }
+.tint-failed { --tint: #e04848; }
+.tint-video { --tint: #e2557b; }
+.tint-programs { --tint: #7b61ff; }
+.tint-documents { --tint: #2d9cdb; }
+.tint-audio { --tint: #f2994a; }
+.tint-archives { --tint: #a0703c; }
+.tint-other { --tint: #8a94a6; }
+:root[data-theme="dark"] .tint-paused,
+:root[data-theme="dark"] .tint-other { --tint: #9aa4b4; }
+:root[data-theme="dark"] .tint-archives { --tint: #c9935a; }
+
+.file-icon {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: 7px;
+  color: var(--tint);
+  background: color-mix(in srgb, var(--tint) 14%, transparent);
+}
+.file-icon .dot {
+  position: absolute;
+  inset-block-end: -2px;
+  inset-inline-end: -2px;
+  box-shadow: 0 0 0 2px var(--panel);
 }
 .nav-sep {
   inline-size: 1px;
@@ -343,13 +386,13 @@ button:focus-visible {
   background: var(--muted);
 }
 .dot.running {
-  background: var(--accent);
+  background: #2f80ed;
 }
 .dot.queued {
   background: var(--warn);
 }
 .dot.completed {
-  background: #3b82f6;
+  background: #22a861;
 }
 .dot.failed {
   background: var(--danger);
@@ -370,7 +413,7 @@ button:focus-visible {
 .bar > span {
   display: block;
   block-size: 100%;
-  background: var(--accent);
+  background: linear-gradient(90deg, #2f80ed, #56a8ff);
   transition: inline-size 0.4s;
 }
 .bar.paused > span,
@@ -381,7 +424,7 @@ button:focus-visible {
   background: var(--danger);
 }
 .bar.completed > span {
-  background: #3b82f6;
+  background: #22a861;
 }
 .progress-cell .num {
   inline-size: 56px;

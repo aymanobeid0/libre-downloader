@@ -2,6 +2,8 @@ import { useTranslation } from "react-i18next";
 import { bytes, displayName, eta, pctText, percent, speed } from "../lib/format";
 import { useUi } from "../lib/store";
 import type { Download } from "../lib/types";
+import { categoryOf } from "../lib/categories";
+import { Icon } from "./icons";
 
 export function DownloadList({ items }: { items: Download[] }) {
   const { t } = useTranslation();
@@ -36,7 +38,10 @@ export function DownloadList({ items }: { items: Download[] }) {
             onClick={() => select(d.id)}
           >
             <span className="name" title={displayName(d)}>
-              <span className={`dot ${d.status}`} />
+              <span className={`file-icon tint-${categoryOf(displayName(d))}`}>
+                <Icon name={categoryOf(displayName(d))} size={16} />
+                <span className={`dot ${d.status}`} />
+              </span>
               <bdi>{displayName(d)}</bdi>
             </span>
             <span className="num">{bytes(d.total_size)}</span>
