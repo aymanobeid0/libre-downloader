@@ -4,3 +4,7 @@ dist/
 *.part
 *.state.json
 .DS_Store
+
+# Release builds
+app/src-tauri/binaries/
+dist-release/

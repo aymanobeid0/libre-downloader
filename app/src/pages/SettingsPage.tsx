@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Icon } from "../components/icons";
 import { api } from "../lib/api";
 import { useTheme, type ThemePref } from "../lib/theme";
+import { appVersion, inApp, useUpdate } from "../lib/update";
 import type { ProxySettings, Schedule, Settings, WhenDone } from "../lib/types";
 
 export function SettingsPage() {
@@ -215,6 +216,8 @@ export function SettingsPage() {
         </div>
       </section>
 
+      {inApp() && <AboutCard />}
+
       <p className="muted small">{t("settings.port", { port: form.port })}</p>
       <div className="dialog-actions sticky-actions">
         <button type="submit" className="primary">
@@ -223,5 +226,42 @@ export function SettingsPage() {
         {status && <span className={`save-status ${status.ok ? "ok" : "bad"}`}>{status.text}</span>}
       </div>
     </form>
+  );
+}
+
+function AboutCard() {
+  const { t } = useTranslation();
+  const u = useUpdate();
+  const [version, setVersion] = useState("");
+  useEffect(() => {
+    appVersion().then(setVersion);
+  }, []);
+  const busy = u.phase === "checking" || u.phase === "downloading" || u.phase === "installing";
+  return (
+    <section className="card tint-programs">
+      <h3>
+        <span className="file-icon">
+          <Icon name="active" size={16} />
+        </span>
+        {t("update.about")}
+      </h3>
+      <p>
+        Libre Downloader · <bdi>{t("update.version", { version })}</bdi>
+      </p>
+      <div className="dialog-actions">
+        {u.phase === "available" ? (
+          <button type="button" className="primary" onClick={() => u.install()}>
+            {t("update.install")} ({u.version})
+          </button>
+        ) : (
+          <button type="button" disabled={busy} onClick={() => u.check()}>
+            {u.phase === "checking" ? t("update.checking") : t("update.check")}
+          </button>
+        )}
+        {u.phase === "none" && <span className="save-status ok">{t("update.none")}</span>}
+        {u.phase === "error" && <span className="save-status bad">{t("update.failed", { error: u.error })}</span>}
+      </div>
+      <p className="muted small">{t("update.hint")}</p>
+    </section>
   );
 }

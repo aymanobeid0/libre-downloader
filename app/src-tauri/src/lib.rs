@@ -3,6 +3,8 @@
 //! its local HTTP API; the shell only tells it where the service is and starts
 //! the service when it is not running.
 
+mod update;
+
 use ld_protocol::config::DataDir;
 use ld_protocol::local;
 use serde::Serialize;
@@ -119,7 +121,14 @@ pub fn run() {
             },
         ))
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![connection, set_language, open_download_window])
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .invoke_handler(tauri::generate_handler![
+            connection,
+            set_language,
+            open_download_window,
+            update::check_update,
+            update::install_update
+        ])
         .setup(|app| {
             // Started by the browser for one download: show just its window.
             let args: Vec<String> = std::env::args().collect();

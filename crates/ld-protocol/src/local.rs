@@ -80,6 +80,23 @@ pub fn stop_daemon(data: &DataDir) -> Result<()> {
     Ok(())
 }
 
+/// Stop the service and wait until it has let go of its port (and, a moment
+/// later, its files), e.g. before an installer replaces `ld-daemon.exe`.
+pub fn stop_daemon_and_wait(data: &DataDir, timeout: Duration) -> Result<()> {
+    stop_daemon(data)?;
+    let addr = daemon_addr(data)?;
+    let deadline = Instant::now() + timeout;
+    while reachable(addr) {
+        if Instant::now() > deadline {
+            bail!("the download service is still running");
+        }
+        std::thread::sleep(Duration::from_millis(150));
+    }
+    // The listener closes before the process has fully exited.
+    std::thread::sleep(Duration::from_millis(800));
+    Ok(())
+}
+
 /// A program shipped next to the current exe, else the `env` override, else
 /// whatever PATH finds.
 pub fn sibling_path(name: &str, env: &str) -> PathBuf {
