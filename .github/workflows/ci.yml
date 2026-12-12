@@ -1,46 +1,48 @@
 name: CI
 
+# Runs only on pull requests (not on every push), skips docs-only changes,
+# and cancels an older run when a newer commit arrives.
 on:
-  push:
-    branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore: ["**.md", "docs/**", "LICENSE"]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  lint:
+  # Fast check on every PR update: format, clippy and tests on Linux in one job.
+  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check
       - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test --all
 
-  test:
+  # Windows and macOS only once the PR is out of draft (or when run by hand).
+  cross-platform:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
+    needs: check
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        os: [windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
-      - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --all
-
-  windows-build:
-    needs: test
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo build --release -p ld-cli
-      - uses: actions/upload-artifact@v4
+      - if: runner.os == 'Windows'
+        run: cargo build --release -p ld-cli
+      - if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
         with:
           name: ld-windows-x64
           path: target/release/ld.exe
