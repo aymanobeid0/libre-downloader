@@ -1,0 +1,6 @@
+/target
+node_modules/
+dist/
+*.part
+*.state.json
+.DS_Store
