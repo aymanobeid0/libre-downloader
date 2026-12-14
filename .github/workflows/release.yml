@@ -41,7 +41,21 @@ jobs:
           if ("v$v" -ne "${{ github.ref_name }}") { throw "tag ${{ github.ref_name }} but tauri.conf.json says $v" }
 
       - name: Build the service, browser helper and CLI
+        # Static C runtime: without it they need VCRUNTIME140.dll, which not
+        # every PC has (the service then silently fails to start).
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
         run: cargo build --release --locked -p ld-daemon -p ld-native-host -p ld-cli
+
+      - name: Check they need no Visual C++ runtime
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $dumpbin = & $vswhere -latest -find '**\Hostx64\x64\dumpbin.exe' | Select-Object -First 1
+          foreach ($n in 'ld-daemon', 'ld-native-host', 'ld') {
+            $deps = & $dumpbin /dependents "target/release/$n.exe" | Out-String
+            if ($deps -match 'VCRUNTIME|MSVCP') { throw "$n.exe still needs the VC++ runtime:`n$deps" }
+          }
 
       - name: Put them where the installer picks them up
         shell: pwsh
