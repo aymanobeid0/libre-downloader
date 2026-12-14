@@ -169,5 +169,17 @@
     "copy": "Copy error",
     "copied": "Copied",
     "hint": "Updating Libre Downloader (Settings → About) often fixes this. If not, send this error to the developers."
+  },
+  "refresh": {
+    "button": "Refresh link",
+    "label": "New link for the same file",
+    "save": "Use this link",
+    "checking": "Checking…",
+    "help": "Expired links happen. Get a fresh link from the site (start the download again in the browser and copy it), paste it here and the download carries on from where it stopped.",
+    "expiredHint": "The link has probably expired.",
+    "different": "This link points to a different file (its size doesn't match), so it was not used.",
+    "broken": "The new link doesn't work: {{error}}",
+    "notLink": "Paste an http(s) or ftp link.",
+    "done": "Link updated, carrying on."
   }
 }

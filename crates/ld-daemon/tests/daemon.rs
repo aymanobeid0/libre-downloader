@@ -1,7 +1,7 @@
 //! Drive a real daemon over its HTTP API against a local file server.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use futures_util::StreamExt;
@@ -17,12 +17,24 @@ use tokio::net::TcpListener;
 struct Files {
     body: Vec<u8>,
     slow: AtomicBool,
+    etag: &'static str,
+    /// Answer 403, like an expired link.
+    gone: AtomicBool,
+    /// Body bytes sent so far.
+    served: AtomicUsize,
 }
 
 async fn file_server(body: Vec<u8>, slow: bool) -> (Arc<Files>, String) {
+    file_server_with(body, slow, "t1").await
+}
+
+async fn file_server_with(body: Vec<u8>, slow: bool, etag: &'static str) -> (Arc<Files>, String) {
     let files = Arc::new(Files {
         body,
         slow: AtomicBool::new(slow),
+        etag,
+        gone: AtomicBool::new(false),
+        served: AtomicUsize::new(0),
     });
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
@@ -41,6 +53,12 @@ async fn file_server(body: Vec<u8>, slow: bool) -> (Arc<Files>, String) {
                     }
                 }
                 let req = String::from_utf8_lossy(&req).to_lowercase();
+                if f.gone.load(Ordering::SeqCst) {
+                    let _ = sock
+                        .write_all(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                        .await;
+                    return;
+                }
                 let len = f.body.len();
                 let range = req.lines().find_map(|l| l.strip_prefix("range: bytes=")).and_then(|r| {
                     let (a, b) = r.trim().split_once('-')?;
@@ -57,7 +75,8 @@ async fn file_server(body: Vec<u8>, slow: bool) -> (Arc<Files>, String) {
                     None => (0, len, "HTTP/1.1 200 OK\r\n".to_string()),
                 };
                 let head = format!(
-                    "{head}Accept-Ranges: bytes\r\nETag: \"t1\"\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    "{head}Accept-Ranges: bytes\r\nETag: \"{}\"\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    f.etag,
                     end - start
                 );
                 if sock.write_all(head.as_bytes()).await.is_err() {
@@ -67,6 +86,7 @@ async fn file_server(body: Vec<u8>, slow: bool) -> (Arc<Files>, String) {
                     if sock.write_all(chunk).await.is_err() {
                         return;
                     }
+                    f.served.fetch_add(chunk.len(), Ordering::SeqCst);
                     if f.slow.load(Ordering::SeqCst) {
                         tokio::time::sleep(Duration::from_millis(50)).await;
                     }
@@ -265,6 +285,64 @@ async fn pause_and_resume() {
     c.wait(a.id, "completion", |d| d.status == DownloadStatus::Completed)
         .await;
     assert_eq!(std::fs::read(tmp.path().join("file.bin")).unwrap(), files.body);
+    d.shutdown().await;
+}
+
+#[tokio::test]
+async fn an_expired_link_is_replaced_and_the_download_carries_on() {
+    let tmp = tempfile::tempdir().unwrap();
+    let data = DataDir::at(tmp.path().join("data"));
+    let d = start(&data).await;
+    let c = Client::new(&d, &data);
+    let content = body(4_000_000, 9);
+    let (old, old_base) = file_server(content.clone(), true).await;
+
+    let a = c.add(add_req(&old_base, tmp.path())).await;
+    c.wait(a.id, "progress", |d| d.downloaded > 0 && d.file_name.is_some())
+        .await;
+    c.post(&format!("/downloads/{}/pause", a.id)).await;
+    old.gone.store(true, Ordering::SeqCst);
+    c.post(&format!("/downloads/{}/resume", a.id)).await;
+    let failed = c
+        .wait(a.id, "the expired link to fail", |d| d.status == DownloadStatus::Failed)
+        .await;
+    assert!(failed.downloaded > 0);
+
+    let patch = |url: String| {
+        c.req(reqwest::Method::PATCH, &format!("/downloads/{}", a.id))
+            .json(&UpdateDownload {
+                url: Some(url),
+                ..Default::default()
+            })
+            .send()
+    };
+
+    // A link to some other file is refused and changes nothing.
+    let (_other, other_base) = file_server_with(body(1_000, 1), false, "x").await;
+    let r = patch(format!("{other_base}/file.bin")).await.unwrap();
+    assert_eq!(r.status(), StatusCode::CONFLICT);
+    let still = c.get(a.id).await;
+    assert_eq!(
+        (still.status, still.url.clone()),
+        (DownloadStatus::Failed, failed.url.clone())
+    );
+
+    // The same file on a fresh link (new ETag, as signed links often have)
+    // carries on from where it stopped.
+    let (fresh, fresh_base) = file_server_with(content.clone(), false, "t2").await;
+    let r = patch(format!("{fresh_base}/file.bin")).await.unwrap();
+    assert_eq!(r.status(), StatusCode::OK);
+    let done = c
+        .wait(a.id, "completion", |d| d.status == DownloadStatus::Completed)
+        .await;
+    assert!(done.url.starts_with(&fresh_base));
+    assert_eq!(std::fs::read(tmp.path().join("file.bin")).unwrap(), content);
+    let sent = fresh.served.load(Ordering::SeqCst);
+    assert!(
+        sent < content.len() - failed.downloaded as usize / 2,
+        "should resume, not start over: sent {sent} of {}",
+        content.len()
+    );
     d.shutdown().await;
 }
 

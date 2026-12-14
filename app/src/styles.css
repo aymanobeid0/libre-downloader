@@ -1281,3 +1281,49 @@ button,
   display: flex;
   gap: 8px;
 }
+
+/* Refresh an expired link. */
+.refresh-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-block-start: 10px;
+  font-size: 13px;
+}
+.refresh-link.expired {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.refresh-link.expired span {
+  flex: 1;
+}
+.refresh-link .ok {
+  color: var(--ok, var(--accent));
+}
+.refresh-link.open {
+  flex-direction: column;
+  align-items: stretch;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  animation: banner-in 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.refresh-link.open label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.refresh-link.open input {
+  inline-size: 100%;
+}
+.refresh-link .row {
+  display: flex;
+  gap: 8px;
+}
+.refresh-link p {
+  margin: 0;
+}
+.refresh-link.compact {
+  margin-block: 8px 0;
+}

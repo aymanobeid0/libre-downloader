@@ -335,24 +335,67 @@ impl Manager {
         }
     }
 
-    pub async fn update(&self, id: DownloadId, u: UpdateDownload) -> Result<Download> {
-        if let Some(url) = &u.url {
-            reqwest_url(url)?;
-        }
+    pub async fn update(&self, id: DownloadId, mut u: UpdateDownload) -> Result<Download> {
         let before = self.store.get(id).await?.ok_or(Error::NotFound)?;
+        // A fresh link for the same file (the old one expired): check it is
+        // the same file before touching anything, so progress is never lost.
+        let mut fresh = None;
+        if let Some(raw) = &u.url {
+            let url = reqwest_url(raw)?;
+            if before.status == DownloadStatus::Completed {
+                return Err(Error::Conflict("download already completed".into()));
+            }
+            fresh = self.check_new_link(&before, &url).await?;
+            u.url = Some(url);
+        }
+        let new_link = u.url.is_some();
+        // The running job must let go of its files before the state changes.
+        if new_link && before.status == DownloadStatus::Running {
+            self.stop_job(id).await?;
+        }
+        if let Some(remote) = &fresh {
+            adopt_link(&before, remote)?;
+        }
         let after = self.store.update(id, &u).await?.ok_or(Error::NotFound)?;
         if let Some(job) = self.jobs.lock().unwrap().get(&id) {
             job.limiter.set_rate(after.speed_limit.unwrap_or(0));
         }
-        // A new link takes effect on the next start: restart if running.
-        if u.url.is_some() && before.status == DownloadStatus::Running {
-            self.stop_job(id).await?;
+        // Carry on with the new link where it stopped: running and failed
+        // downloads (usually failed because the link expired) go back in line.
+        if new_link && matches!(before.status, DownloadStatus::Running | DownloadStatus::Failed) {
             self.store.set_status(id, DownloadStatus::Queued, None).await?;
         }
-        if u.priority.is_some() || u.url.is_some() {
+        if u.priority.is_some() || new_link {
             self.wake.notify_one();
         }
         self.changed(id).await
+    }
+
+    /// For a plain http(s) download with progress: the new link must serve a
+    /// file of the same size. Returns what the server said, to adopt its
+    /// validators (a fresh link often has a new ETag for the same bytes).
+    async fn check_new_link(&self, d: &Download, url: &str) -> Result<Option<ld_core::RemoteInfo>> {
+        let plain_http = d.media_format.is_none() && !url.get(..6).is_some_and(|p| p.eq_ignore_ascii_case("ftp://"));
+        if !plain_http || d.downloaded == 0 {
+            return Ok(None);
+        }
+        let downloader = Downloader::new(DownloadOptions {
+            headers: self.store.headers(d.id).await?,
+            proxy: engine_proxy(&self.settings.read().unwrap().proxy),
+            ..Default::default()
+        })?;
+        let remote = downloader
+            .probe(url)
+            .await
+            .map_err(|e| Error::Invalid(format!("the new link does not work: {e:#}")))?;
+        if let (Some(want), Some(got)) = (d.total_size, remote.total_size)
+            && want != got
+        {
+            return Err(Error::Conflict(format!(
+                "the new link is a different file ({got} bytes, this download is {want} bytes)"
+            )));
+        }
+        Ok(Some(remote))
     }
 
     pub async fn remove(&self, id: DownloadId, delete_file: bool) -> Result<()> {
@@ -636,6 +679,20 @@ pub fn engine_proxy(p: &ProxySettings) -> ld_core::Proxy {
         ProxyMode::None => ld_core::Proxy::None,
         ProxyMode::Manual => ld_core::Proxy::Url(p.url.trim().to_owned()),
     }
+}
+
+/// Point the saved segment state at the new link's validators, so the engine
+/// resumes instead of starting over.
+fn adopt_link(d: &Download, remote: &ld_core::RemoteInfo) -> Result<()> {
+    let Some(name) = &d.file_name else { return Ok(()) };
+    let paths = Paths::for_output(Path::new(&d.save_dir).join(name));
+    if let Some(mut st) = ld_core::state::DownloadState::load(&paths.state)? {
+        st.url = remote.final_url.to_string();
+        st.etag = remote.etag.clone();
+        st.last_modified = remote.last_modified.clone();
+        st.save(&paths.state)?;
+    }
+    Ok(())
 }
 
 fn reqwest_url(raw: &str) -> Result<String> {
