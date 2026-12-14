@@ -162,5 +162,12 @@
     "checking": "Checking…",
     "none": "You have the latest version",
     "hint": "Updating pauses downloads for a moment; they continue where they were."
+  },
+  "service": {
+    "title": "The download service could not start",
+    "retry": "Try again",
+    "copy": "Copy error",
+    "copied": "Copied",
+    "hint": "Updating Libre Downloader (Settings → About) often fixes this. If not, send this error to the developers."
   }
 }

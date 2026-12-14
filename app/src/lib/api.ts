@@ -2,6 +2,7 @@
 // daemon listens and the token (see src-tauri `connection` command).
 
 import { invoke } from "@tauri-apps/api/core";
+import { useUi } from "./store";
 import type { AddDownload, Download, MediaInfo, SegmentView, Settings, UpdateDownload } from "./types";
 
 export interface Connection {
@@ -20,7 +21,13 @@ export function connect(): Promise<Connection> {
           token: import.meta.env.VITE_LD_TOKEN,
         })
       : invoke<Connection>("connection");
-    conn.catch(() => resetConnection());
+    conn.then(
+      () => useUi.getState().setConnError(null),
+      (e) => {
+        useUi.getState().setConnError(String((e as Error)?.message ?? e));
+        resetConnection();
+      },
+    );
   }
   return conn;
 }

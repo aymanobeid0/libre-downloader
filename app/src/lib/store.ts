@@ -18,6 +18,9 @@ interface UiState {
   setLive: (id: number, l: Live | null) => void;
   conn: ConnState;
   setConn: (c: ConnState) => void;
+  /** Why the service could not be started, from the desktop shell. */
+  connError: string | null;
+  setConnError: (e: string | null) => void;
   /** Downloads that finished while we watched, for a short celebration. */
   justDone: Record<number, true>;
   markDone: (id: number) => void;
@@ -38,6 +41,8 @@ export const useUi = create<UiState>((set) => ({
     }),
   conn: "connecting",
   setConn: (conn) => set({ conn }),
+  connError: null,
+  setConnError: (connError) => set({ connError }),
   justDone: {},
   markDone: (id) => {
     set((s) => ({ justDone: { ...s.justDone, [id]: true } }));

@@ -3,6 +3,7 @@ import { AddDialog } from "./components/AddDialog";
 import { NavBar } from "./components/NavBar";
 import { StatusBar } from "./components/StatusBar";
 import { TopBar } from "./components/TopBar";
+import { ServiceDown } from "./components/ServiceDown";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { useDaemonEvents } from "./lib/events";
 import { DownloadsPage } from "./pages/DownloadsPage";
@@ -18,6 +19,7 @@ function Shell() {
       <NavBar />
       <UpdateBanner />
       <main className="main">
+        <ServiceDown />
         {/* Keyed by page so each page fades in. */}
         <div className="page-anim" key={pathname}>
           <Outlet />
