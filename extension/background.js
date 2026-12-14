@@ -124,3 +124,24 @@ async function refreshBadge() {
 chrome.storage.onChanged.addListener(refreshBadge);
 chrome.runtime.onStartup.addListener(refreshBadge);
 refreshBadge();
+
+// After the app updates, it copies the new extension files over the folder the
+// browser loaded us from. An unpacked extension only re-reads its files when
+// reloaded, so reload once when the app's version differs from ours.
+async function followAppVersion() {
+  try {
+    const self = await chrome.management.getSelf();
+    if (self.installType !== "development") return; // store installs update themselves
+    const reply = await send({ type: "ping" });
+    const mine = chrome.runtime.getManifest().version;
+    if (!reply?.ok || !reply.version || reply.version === mine) return;
+    // Once per app version: if the files haven't changed yet, don't loop.
+    const { reloadedFor } = await chrome.storage.local.get("reloadedFor");
+    if (reloadedFor === reply.version) return;
+    await chrome.storage.local.set({ reloadedFor: reply.version });
+    chrome.runtime.reload();
+  } catch {
+    // No app installed or not reachable: nothing to follow.
+  }
+}
+followAppVersion();

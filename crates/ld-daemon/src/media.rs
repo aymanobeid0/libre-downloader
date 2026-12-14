@@ -29,9 +29,14 @@ const YT_DLP_RELEASE: &str = "https://github.com/yt-dlp/yt-dlp/releases/latest/d
 const FFMPEG_WINDOWS: &str =
     "https://github.com/yt-dlp/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl-shared.zip";
 
+/// YouTube only gives yt-dlp its formats after running its JavaScript, which
+/// needs a JavaScript runtime; Deno is the one yt-dlp prefers.
+const DENO_RELEASE: &str = "https://github.com/denoland/deno/releases/latest/download/";
+
 /// Overrides, mainly for tests: full paths to the programs.
 const YT_DLP_ENV: &str = "LD_YT_DLP";
 const FFMPEG_ENV: &str = "LD_FFMPEG_DIR";
+const DENO_ENV: &str = "LD_DENO";
 
 fn exe(name: &str) -> String {
     format!("{name}{}", std::env::consts::EXE_SUFFIX)
@@ -46,6 +51,39 @@ fn yt_dlp_asset() -> Option<&'static str> {
         ("linux", "aarch64") => Some("yt-dlp_linux_aarch64"),
         _ => None,
     }
+}
+
+/// The Deno build for this OS, as named in its releases.
+fn deno_asset() -> Option<&'static str> {
+    match (std::env::consts::OS, std::env::consts::ARCH) {
+        // Windows on Arm runs the x64 build.
+        ("windows", _) => Some("deno-x86_64-pc-windows-msvc.zip"),
+        ("macos", "aarch64") => Some("deno-aarch64-apple-darwin.zip"),
+        ("macos", _) => Some("deno-x86_64-apple-darwin.zip"),
+        ("linux", "x86_64") => Some("deno-x86_64-unknown-linux-gnu.zip"),
+        ("linux", "aarch64") => Some("deno-aarch64-unknown-linux-gnu.zip"),
+        _ => None,
+    }
+}
+
+/// Sites whose videos need the JavaScript runtime.
+pub fn needs_js(url: &str) -> bool {
+    let host = url
+        .split_once("://")
+        .map_or(url, |(_, rest)| rest)
+        .split(['/', '?', '#'])
+        .next()
+        .unwrap_or("")
+        .rsplit('@')
+        .next()
+        .unwrap_or("")
+        .split(':')
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    ["youtube.com", "youtu.be", "youtube-nocookie.com"]
+        .iter()
+        .any(|d| host == *d || host.ends_with(&format!(".{d}")))
 }
 
 fn on_path(file: &str) -> Option<PathBuf> {
@@ -95,6 +133,47 @@ impl Tools {
             return Some(own);
         }
         on_path(&exe("ffmpeg")).and_then(|p| p.parent().map(Path::to_path_buf))
+    }
+
+    fn find_deno(&self) -> Option<PathBuf> {
+        if let Some(p) = std::env::var_os(DENO_ENV) {
+            return Some(p.into());
+        }
+        let own = self.dir.join(exe("deno"));
+        if own.is_file() {
+            return Some(own);
+        }
+        on_path(&exe("deno"))
+    }
+
+    /// The JavaScript runtime for yt-dlp. With `fetch`, downloaded when
+    /// missing; without it, only one that is already there.
+    pub async fn deno(&self, proxy: &ld_core::Proxy, fetch: bool) -> Option<PathBuf> {
+        let _guard = self.lock.lock().await;
+        if let Some(p) = self.find_deno() {
+            return Some(p);
+        }
+        if !fetch {
+            return None;
+        }
+        let asset = deno_asset()?;
+        info!("fetching deno");
+        let got = async {
+            let zip = self.fetch(&format!("{DENO_RELEASE}{asset}"), "deno.zip", proxy).await?;
+            let dest = self.dir.join(exe("deno"));
+            let (zip2, dest2) = (zip.clone(), dest.clone());
+            tokio::task::spawn_blocking(move || unpack_one(&zip2, &exe("deno"), &dest2)).await??;
+            let _ = std::fs::remove_file(&zip);
+            anyhow::Ok(dest)
+        }
+        .await;
+        match got {
+            Ok(p) => Some(p),
+            Err(e) => {
+                warn!("deno: {e:#}");
+                None
+            }
+        }
     }
 
     /// Can separate video and audio be joined (now, or after fetching ffmpeg)?
@@ -206,6 +285,33 @@ fn unpack_ffmpeg(zip: &Path, dest: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Take one file out of a zip (Deno's zips hold just the program).
+fn unpack_one(zip: &Path, file: &str, dest: &Path) -> Result<()> {
+    let mut archive = zip::ZipArchive::new(std::fs::File::open(zip)?)?;
+    let mut entry = archive
+        .by_name(file)
+        .with_context(|| format!("{file} was not in the download"))?;
+    let tmp = dest.with_extension("unpack");
+    {
+        let mut out = std::fs::File::create(&tmp)?;
+        std::io::copy(&mut entry, &mut out)?;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o755))?;
+    }
+    std::fs::rename(&tmp, dest)?;
+    Ok(())
+}
+
+/// Let yt-dlp use our JavaScript runtime.
+fn js_args(cmd: &mut Command, deno: Option<&Path>) {
+    if let Some(d) = deno {
+        cmd.arg("--js-runtimes").arg(format!("deno:{}", d.display()));
+    }
+}
+
 fn command(program: &Path) -> Command {
     let mut cmd = Command::new(program);
     cmd.stdin(Stdio::null()).kill_on_drop(true);
@@ -237,9 +343,11 @@ fn common_args(cmd: &mut Command, proxy: &ld_core::Proxy, headers: &[(String, St
 /// Ask yt-dlp what the page offers.
 pub async fn probe(tools: &Tools, req: &ProbeMedia, proxy: &ld_core::Proxy) -> Result<MediaInfo> {
     let yt_dlp = tools.yt_dlp(proxy).await?;
+    let deno = tools.deno(proxy, needs_js(&req.url)).await;
     let mut cmd = command(&yt_dlp);
     cmd.arg("-J");
     common_args(&mut cmd, proxy, &req.headers);
+    js_args(&mut cmd, deno.as_deref());
     cmd.arg("--").arg(&req.url);
     let out = tokio::time::timeout(Duration::from_secs(120), cmd.output())
         .await
@@ -460,8 +568,10 @@ pub async fn run(tools: &Tools, job: Job<'_>, progress: Arc<Progress>) -> Result
         Some((s, e)) => (s, e),
         None => (job.file_name, "mp4"),
     };
+    let deno = tools.deno(&job.proxy, needs_js(job.url)).await;
     let mut cmd = command(&yt_dlp);
     common_args(&mut cmd, &job.proxy, job.headers);
+    js_args(&mut cmd, deno.as_deref());
     let (kind, arg) = job.code.split_once(':').context("bad quality code")?;
     let height_cap = |h: &str| {
         if h == "0" {
@@ -473,7 +583,14 @@ pub async fn run(tools: &Tools, job: Job<'_>, progress: Arc<Progress>) -> Result
     match (kind, arg, &ffmpeg) {
         ("v", h, Some(_)) => {
             let c = height_cap(h);
-            cmd.args(["-f", &format!("bv*{c}+ba/b{c}"), "--merge-output-format", "mp4"]);
+            // Last resort: the best there is, rather than "format not available"
+            // when the site lists formats differently than a moment ago.
+            cmd.args([
+                "-f",
+                &format!("bv*{c}+ba/b{c}/bv*+ba/b"),
+                "--merge-output-format",
+                "mp4",
+            ]);
         }
         ("v" | "b", h, _) => {
             let c = height_cap(h);
@@ -586,6 +703,42 @@ pub fn partial_files(dir: &Path, file_name: &str) -> Vec<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unpacks_the_runtime_from_its_zip() {
+        use std::io::Write;
+        let dir = tempfile::tempdir().unwrap();
+        let zip_path = dir.path().join("deno.zip");
+        let mut w = zip::ZipWriter::new(std::fs::File::create(&zip_path).unwrap());
+        w.start_file(exe("deno"), zip::write::SimpleFileOptions::default())
+            .unwrap();
+        w.write_all(b"runtime").unwrap();
+        w.finish().unwrap();
+        let dest = dir.path().join(exe("deno"));
+        unpack_one(&zip_path, &exe("deno"), &dest).unwrap();
+        assert_eq!(std::fs::read(&dest).unwrap(), b"runtime");
+    }
+
+    #[test]
+    fn youtube_needs_the_javascript_runtime() {
+        for u in [
+            "https://www.youtube.com/watch?v=bhWmlRuKWr4",
+            "https://youtu.be/bhWmlRuKWr4",
+            "https://m.youtube.com/shorts/x",
+            "https://music.youtube.com/watch?v=x",
+            "https://www.youtube-nocookie.com/embed/x",
+        ] {
+            assert!(needs_js(u), "{u}");
+        }
+        for u in [
+            "https://vimeo.com/1",
+            "https://notyoutube.com/watch",
+            "https://example.com/?u=https://youtube.com/x",
+            "https://youtube.com.evil.example/x",
+        ] {
+            assert!(!needs_js(u), "{u}");
+        }
+    }
     use serde_json::json;
 
     fn youtube_like() -> Value {

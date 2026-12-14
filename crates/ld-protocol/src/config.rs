@@ -41,6 +41,11 @@ impl DataDir {
     pub fn path(&self) -> &Path {
         &self.0
     }
+    /// The browser extension's files, kept here so the folder the browser
+    /// loads it from survives app updates (installers replace their own folder).
+    pub fn extension_dir(&self) -> PathBuf {
+        self.0.join("extension")
+    }
     pub fn config_file(&self) -> PathBuf {
         self.0.join("config.toml")
     }

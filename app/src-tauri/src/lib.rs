@@ -41,6 +41,14 @@ async fn connection() -> Result<Connection, String> {
         .map_err(|e| format!("{e:#}"))
 }
 
+/// The folder the browser should load the extension from (kept up to date by
+/// the native host's `install`, which runs at every start).
+#[tauri::command]
+fn extension_dir() -> Result<String, String> {
+    let dir = DataDir::default_location().map_err(|e| e.to_string())?.extension_dir();
+    Ok(dir.to_string_lossy().into_owned())
+}
+
 #[tauri::command]
 fn set_language(lang: String, items: tauri::State<'_, TrayItems>) {
     let [show, quit, quit_stop] = tray_labels(&lang);
@@ -127,6 +135,7 @@ pub fn run() {
             connection,
             set_language,
             open_download_window,
+            extension_dir,
             update::check_update,
             update::install_update
         ])

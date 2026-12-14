@@ -224,6 +224,7 @@ export function SettingsPage() {
         </div>
       </section>
 
+      {inApp() && <ExtensionCard />}
       {inApp() && <AboutCard />}
 
       <p className="muted small">{t("settings.port", { port: form.port })}</p>
@@ -233,6 +234,45 @@ export function SettingsPage() {
         </button>
       </div>
     </form>
+  );
+}
+
+function ExtensionCard() {
+  const { t } = useTranslation();
+  const [dir, setDir] = useState("");
+  useEffect(() => {
+    import("@tauri-apps/api/core").then(({ invoke }) => invoke<string>("extension_dir").then(setDir, () => {}));
+  }, []);
+  if (!dir) return null;
+  return (
+    <section className="card tint-documents">
+      <h3>
+        <span className="file-icon">
+          <Icon name="all" size={16} />
+        </span>
+        {t("ext.title")}
+      </h3>
+      <ol className="steps small">
+        <li>{t("ext.step1")}</li>
+        <li>{t("ext.step2")}</li>
+        <li>{t("ext.step3")}</li>
+      </ol>
+      <code className="path" dir="ltr">
+        {dir}
+      </code>
+      <div className="row-actions">
+        <button
+          type="button"
+          onClick={() => navigator.clipboard.writeText(dir).then(() => toast(t("ext.copied")))}
+        >
+          {t("ext.copy")}
+        </button>
+        <button type="button" onClick={() => import("@tauri-apps/plugin-opener").then((o) => o.openPath(dir))}>
+          {t("details.openFolder")}
+        </button>
+      </div>
+      <p className="muted small">{t("ext.auto")}</p>
+    </section>
   );
 }
 
