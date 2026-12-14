@@ -181,5 +181,9 @@
     "broken": "The new link doesn't work: {{error}}",
     "notLink": "Paste an http(s) or ftp link.",
     "done": "Link updated, carrying on."
+  },
+  "folder": {
+    "browse": "Browse…",
+    "pick": "Choose a folder"
   }
 }

@@ -12,6 +12,7 @@
   "dependencies": {
     "@tanstack/react-query": "^5.108.7",
     "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tauri-apps/plugin-opener": "^2.7.3",
     "i18next": "^27.2.12",
     "react": "^19.3.1",

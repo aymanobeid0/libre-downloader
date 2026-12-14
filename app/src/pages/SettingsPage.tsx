@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { FolderInput } from "../components/FolderInput";
 import { Icon } from "../components/icons";
+import { toast } from "../lib/toast";
 import { api } from "../lib/api";
 import { useUi } from "../lib/store";
 import { useTheme, type ThemePref } from "../lib/theme";
@@ -15,7 +17,6 @@ export function SettingsPage() {
   const conn = useUi((s) => s.conn);
   const { data } = useQuery({ queryKey: ["settings"], queryFn: api.settings });
   const [form, setForm] = useState<Settings | null>(null);
-  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
     if (data) setForm(data);
@@ -42,9 +43,9 @@ export function SettingsPage() {
     try {
       const saved = await api.saveSettings(form);
       qc.setQueryData(["settings"], saved);
-      setStatus({ ok: true, text: t("settings.saved") });
+      toast(t("settings.saved"));
     } catch (err) {
-      setStatus({ ok: false, text: String((err as Error).message) });
+      toast(String((err as Error).message), false);
     }
   };
 
@@ -61,7 +62,7 @@ export function SettingsPage() {
         </h3>
         <label>
           {t("settings.downloadDir")}
-          <input dir="ltr" value={form.download_dir} onChange={(e) => set("download_dir", e.target.value)} />
+          <FolderInput value={form.download_dir} onChange={(v) => set("download_dir", v)} />
         </label>
         <div className="form-row three">
           <label>
@@ -230,7 +231,6 @@ export function SettingsPage() {
         <button type="submit" className="primary">
           {t("settings.save")}
         </button>
-        {status && <span className={`save-status ${status.ok ? "ok" : "bad"}`}>{status.text}</span>}
       </div>
     </form>
   );

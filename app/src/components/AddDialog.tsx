@@ -1,3 +1,4 @@
+import { FolderInput } from "./FolderInput";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -161,7 +162,7 @@ export function AddDialog() {
         )}
         <label>
           {t("add.saveDir")}
-          <input dir="ltr" placeholder={t("add.default")} value={dir} onChange={(e) => setDir(e.target.value)} />
+          <FolderInput placeholder={t("add.default")} value={dir} onChange={setDir} />
         </label>
         <div className="form-row">
           <label>
