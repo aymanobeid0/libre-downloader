@@ -185,5 +185,19 @@
   "folder": {
     "browse": "Browse…",
     "pick": "Choose a folder"
+  },
+  "delete": {
+    "one": "Delete this download?",
+    "many_one": "Delete {{count}} download?",
+    "many_other": "Delete {{count}} downloads?",
+    "done_one": "Download deleted",
+    "done_other": "{{count}} downloads deleted",
+    "someFailed": "{{count}} could not be deleted"
+  },
+  "bulk": {
+    "selected": "{{count}} selected",
+    "size": "{{size}} in total",
+    "clear": "Clear selection",
+    "hint": "Ctrl+click adds or removes one, Shift+click selects a range, Ctrl+A selects all, Delete deletes."
   }
 }

@@ -13,18 +13,12 @@ import { SegmentBar } from "./SegmentBar";
 export function DetailsPanel({ download: d }: { download: Download | undefined }) {
   const { t } = useTranslation();
   const live = useUi((s) => (d ? s.live[d.id] : undefined));
-  const select = useUi((s) => s.select);
   const pause = useDownloadAction(api.pause);
   const resume = useDownloadAction(api.resume);
   const update = useDownloadAction((a: { id: number; limit: number }) => api.update(a.id, { speed_limit: a.limit }));
-  const remove = useDownloadAction((a: { id: number; file: boolean }) => api.remove(a.id, a.file));
-  const [confirm, setConfirm] = useState(false);
-  const [deleteFile, setDeleteFile] = useState(false);
   const [limit, setLimit] = useState("");
 
   useEffect(() => {
-    setConfirm(false);
-    setDeleteFile(false);
     setLimit(d?.speed_limit ? String(Math.round(d.speed_limit / 1024)) : "");
   }, [d?.id, d?.speed_limit]);
 
@@ -52,7 +46,8 @@ export function DetailsPanel({ download: d }: { download: Download | undefined }
             {t(`status.${d.status}`)} · {bytes(d.downloaded)} / {bytes(d.total_size)} ({pctText(pct, 1)})
             {d.status === "running" && live && (
               <>
-                {" "}· {speed(live.speed)} · {eta(live.eta)} · {t("details.connections", { count: live.connections })}
+                {" "}
+                · {speed(live.speed)} · {eta(live.eta)} · {t("details.connections", { count: live.connections })}
               </>
             )}
           </span>
@@ -65,13 +60,11 @@ export function DetailsPanel({ download: d }: { download: Download | undefined }
             </button>
           )}
           <button
-            onClick={() =>
-              d.status === "completed" && d.file_name ? revealItemInDir(fullPath) : openPath(d.save_dir)
-            }
+            onClick={() => (d.status === "completed" && d.file_name ? revealItemInDir(fullPath) : openPath(d.save_dir))}
           >
             {t("details.openFolder")}
           </button>
-          <button className="danger" onClick={() => setConfirm(true)}>
+          <button className="danger" onClick={() => useUi.getState().askDelete([d.id])}>
             {t("details.delete")}
           </button>
         </div>
@@ -108,28 +101,18 @@ export function DetailsPanel({ download: d }: { download: Download | undefined }
             onChange={(e) => setLimit(e.target.value)}
           />
           <span className="muted">{t("details.kbps")}</span>
-          <button onClick={() => update.mutate({ id: d.id, limit: Math.max(0, Number(limit) || 0) * 1024 })}>
+          <button
+            onClick={() =>
+              update.mutate({
+                id: d.id,
+                limit: Math.max(0, Number(limit) || 0) * 1024,
+              })
+            }
+          >
             {t("details.apply")}
           </button>
         </dd>
       </dl>
-
-      {confirm && (
-        <div className="confirm">
-          <span>{t("details.deleteConfirm")}</span>
-          <label>
-            <input type="checkbox" checked={deleteFile} onChange={(e) => setDeleteFile(e.target.checked)} />
-            {t("details.deleteFile")}
-          </label>
-          <button
-            className="danger"
-            onClick={() => remove.mutate({ id: d.id, file: deleteFile }, { onSuccess: () => select(null) })}
-          >
-            {t("details.delete")}
-          </button>
-          <button onClick={() => setConfirm(false)}>{t("details.cancel")}</button>
-        </div>
-      )}
     </section>
   );
 }
