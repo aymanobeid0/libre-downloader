@@ -8,7 +8,8 @@ import { openDownloadWindow } from "../lib/windows";
 
 export function DownloadList({ items }: { items: Download[] }) {
   const { t } = useTranslation();
-  const { selectedId, select, live, justDone } = useUi();
+  const { selection, select, toggle, selectRange, live, justDone } = useUi();
+  const visible = items.map((d) => d.id);
 
   if (items.length === 0) {
     return (
@@ -35,9 +36,18 @@ export function DownloadList({ items }: { items: Download[] }) {
           <div
             key={d.id}
             role="row"
-            className={`row${selectedId === d.id ? " selected" : ""}${justDone[d.id] ? " just-done" : ""}`}
+            aria-selected={selection.includes(d.id)}
+            className={`row${selection.includes(d.id) ? " selected" : ""}${justDone[d.id] ? " just-done" : ""}`}
             style={{ "--i": Math.min(i, 12) } as React.CSSProperties}
-            onClick={() => select(d.id)}
+            onClick={(e) => {
+              if (e.shiftKey) selectRange(d.id, visible);
+              else if (e.ctrlKey || e.metaKey) toggle(d.id);
+              else select(d.id);
+            }}
+            onMouseDown={(e) => {
+              // Shift+click selects rows, not text.
+              if (e.shiftKey) e.preventDefault();
+            }}
             onDoubleClick={() => openDownloadWindow(d.id)}
           >
             <span className="name" title={displayName(d)}>

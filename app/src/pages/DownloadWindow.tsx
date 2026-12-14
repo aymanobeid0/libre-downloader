@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { openPath, revealItemInDir } from "@tauri-apps/plugin-opener";
 import { Confetti } from "../components/Confetti";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Icon } from "../components/icons";
 import { SegmentBar } from "../components/SegmentBar";
 import { api } from "../lib/api";
@@ -44,9 +45,7 @@ export function DownloadWindow() {
   }, [d, name]);
 
   if (!d) {
-    return (
-      <div className="dlwin dlwin-empty muted">{isLoading || conn === "connecting" ? "…" : t("window.gone")}</div>
-    );
+    return <div className="dlwin dlwin-empty muted">{isLoading || conn === "connecting" ? "…" : t("window.gone")}</div>;
   }
 
   const cat = categoryOf(name);
@@ -110,46 +109,41 @@ export function DownloadWindow() {
       {d.error && <div className="error-box">{d.error}</div>}
       <RefreshLink download={d} compact />
 
-      {confirmCancel ? (
-        <div className="confirm">
-          <span>{t("window.cancelConfirm")}</span>
-          <button
-            className="danger"
-            onClick={() => api.remove(d.id, true).then(closeThisWindow)}
-          >
-            {t("window.cancelYes")}
-          </button>
-          <button onClick={() => setConfirmCancel(false)}>{t("details.cancel")}</button>
-        </div>
-      ) : (
-        <footer className="dlwin-actions">
-          {done ? (
-            <>
-              <button className="primary" onClick={() => openPath(fullPath)}>
-                {t("window.openFile")}
+      <ConfirmDialog
+        open={confirmCancel}
+        title={t("window.cancelConfirm")}
+        confirmLabel={t("window.cancelYes")}
+        onConfirm={() => api.remove(d.id, true).then(closeThisWindow)}
+        onCancel={() => setConfirmCancel(false)}
+      />
+
+      <footer className="dlwin-actions">
+        {done ? (
+          <>
+            <button className="primary" onClick={() => openPath(fullPath)}>
+              {t("window.openFile")}
+            </button>
+            <button onClick={() => revealItemInDir(fullPath)}>{t("details.openFolder")}</button>
+          </>
+        ) : (
+          <>
+            {running || d.status === "queued" ? (
+              <button onClick={() => pause.mutate(d.id)}>{t("details.pause")}</button>
+            ) : (
+              <button className="primary" onClick={() => resume.mutate(d.id)}>
+                {t("details.resume")}
               </button>
-              <button onClick={() => revealItemInDir(fullPath)}>{t("details.openFolder")}</button>
-            </>
-          ) : (
-            <>
-              {running || d.status === "queued" ? (
-                <button onClick={() => pause.mutate(d.id)}>{t("details.pause")}</button>
-              ) : (
-                <button className="primary" onClick={() => resume.mutate(d.id)}>
-                  {t("details.resume")}
-                </button>
-              )}
-              <button className="danger" onClick={() => setConfirmCancel(true)}>
-                {t("window.cancelDownload")}
-              </button>
-            </>
-          )}
-          <span className="spacer" />
-          <button className="ghost" onClick={() => closeThisWindow()}>
-            {done ? t("window.close") : t("window.hide")}
-          </button>
-        </footer>
-      )}
+            )}
+            <button className="danger" onClick={() => setConfirmCancel(true)}>
+              {t("window.cancelDownload")}
+            </button>
+          </>
+        )}
+        <span className="spacer" />
+        <button className="ghost" onClick={() => closeThisWindow()}>
+          {done ? t("window.close") : t("window.hide")}
+        </button>
+      </footer>
     </div>
   );
 }

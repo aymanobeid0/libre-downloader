@@ -185,5 +185,27 @@
   "folder": {
     "browse": "اختيار…",
     "pick": "اختار مجلد"
+  },
+  "delete": {
+    "one": "بدك تحذف هالتحميل؟",
+    "many_zero": "بدك تحذف {{count}} تحميلات؟",
+    "many_one": "بدك تحذف تحميل واحد؟",
+    "many_two": "بدك تحذف تحميلين؟",
+    "many_few": "بدك تحذف {{count}} تحميلات؟",
+    "many_many": "بدك تحذف {{count}} تحميل؟",
+    "many_other": "بدك تحذف {{count}} تحميل؟",
+    "done_zero": "انحذفت",
+    "done_one": "انحذف التحميل",
+    "done_two": "انحذف تحميلين",
+    "done_few": "انحذفت {{count}} تحميلات",
+    "done_many": "انحذف {{count}} تحميل",
+    "done_other": "انحذف {{count}} تحميل",
+    "someFailed": "{{count}} ما قدرت انحذف"
+  },
+  "bulk": {
+    "selected": "محدد {{count}}",
+    "size": "المجموع {{size}}",
+    "clear": "إلغاء التحديد",
+    "hint": "Ctrl مع الكبسة بيضيف أو بيشيل وحدة، Shift مع الكبسة بيحدد مجموعة، Ctrl+A بيحدد الكل، وزر Delete بيحذف."
   }
 }

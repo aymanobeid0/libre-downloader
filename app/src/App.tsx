@@ -3,6 +3,7 @@ import { AddDialog } from "./components/AddDialog";
 import { NavBar } from "./components/NavBar";
 import { StatusBar } from "./components/StatusBar";
 import { TopBar } from "./components/TopBar";
+import { DeleteDialog } from "./components/DeleteDialog";
 import { ServiceDown } from "./components/ServiceDown";
 import { Toaster } from "./components/Toaster";
 import { UpdateBanner } from "./components/UpdateBanner";
@@ -28,6 +29,7 @@ function Shell() {
       </main>
       <StatusBar />
       <AddDialog />
+      <DeleteDialog />
       <Toaster />
     </div>
   );

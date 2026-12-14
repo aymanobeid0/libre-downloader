@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { NavLink, useNavigate, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { CATEGORIES } from "../lib/categories";
+import { api } from "../lib/api";
 import { useDownloads } from "../lib/hooks";
+import { useUi } from "../lib/store";
 import { matchesFilter, STATE_FILTERS } from "../pages/filters";
 import { Icon } from "./icons";
 
@@ -32,6 +34,7 @@ export function NavBar() {
       })}
       <span className="nav-sep" />
       <CategoryMenu count={count} />
+      <NavActions />
     </nav>
   );
 }
@@ -94,6 +97,46 @@ function CategoryMenu({ count }: { count: (f: string) => number }) {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Add a link and pause / resume everything, at the end of the bar. */
+function NavActions() {
+  const { t } = useTranslation();
+  const { data = [] } = useDownloads();
+  const setAddOpen = useUi((s) => s.setAddOpen);
+  const active = data.filter((d) => d.status === "running" || d.status === "queued");
+  const stopped = data.filter((d) => d.status === "paused" || d.status === "failed");
+  const pausing = active.length > 0;
+
+  return (
+    <div className="nav-actions">
+      {pausing ? (
+        <button className="nav-tab tint-paused" onClick={() => active.forEach((d) => api.pause(d.id))}>
+          <span className="nav-icon">
+            <Icon name="paused" />
+          </span>
+          <span className="nav-label">{t("top.pauseAll")}</span>
+        </button>
+      ) : (
+        <button
+          className="nav-tab tint-active"
+          disabled={stopped.length === 0}
+          onClick={() => stopped.forEach((d) => api.resume(d.id))}
+        >
+          <span className="nav-icon">
+            <Icon name="play" />
+          </span>
+          <span className="nav-label">{t("top.resumeAll")}</span>
+        </button>
+      )}
+      <button className="nav-tab nav-add" onClick={() => setAddOpen(true)}>
+        <span className="nav-icon">
+          <Icon name="add" />
+        </span>
+        <span className="nav-label">{t("top.add")}</span>
+      </button>
     </div>
   );
 }
