@@ -7,6 +7,7 @@ import { bytes, displayName, eta, pctText, percent, speed } from "../lib/format"
 import { useDownloadAction } from "../lib/hooks";
 import { useUi } from "../lib/store";
 import type { Download } from "../lib/types";
+import { RefreshLink } from "./RefreshLink";
 import { SegmentBar } from "./SegmentBar";
 
 export function DetailsPanel({ download: d }: { download: Download | undefined }) {
@@ -86,6 +87,7 @@ export function DetailsPanel({ download: d }: { download: Download | undefined }
           {t("details.error")}: {d.error}
         </div>
       )}
+      <RefreshLink download={d} />
 
       <dl className="meta">
         <dt>{t("details.saveTo")}</dt>

@@ -1281,3 +1281,113 @@ button,
   display: flex;
   gap: 8px;
 }
+
+/* Refresh an expired link. */
+.refresh-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-block-start: 10px;
+  font-size: 13px;
+}
+.refresh-link.expired {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.refresh-link.expired span {
+  flex: 1;
+}
+.refresh-link .ok {
+  color: var(--ok, var(--accent));
+}
+.refresh-link.open {
+  flex-direction: column;
+  align-items: stretch;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  animation: banner-in 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.refresh-link.open label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.refresh-link.open input {
+  inline-size: 100%;
+}
+.refresh-link .row {
+  display: flex;
+  gap: 8px;
+}
+.refresh-link p {
+  margin: 0;
+}
+.refresh-link.compact {
+  margin-block: 8px 0;
+}
+
+/* Folder path with a Browse button. */
+.folder-input {
+  display: flex;
+  gap: 8px;
+}
+.folder-input input {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+/* Pop-up messages. */
+.toaster {
+  position: fixed;
+  inset-block-end: 48px;
+  inset-inline: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  z-index: 100;
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  font-size: 14px;
+  color: #fff;
+  background: #22a861;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+  animation:
+    toast-in 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.3),
+    toast-out 0.3s ease-in 2.2s forwards;
+}
+.toast.bad {
+  background: var(--danger);
+  animation:
+    toast-in 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.3),
+    toast-out 0.3s ease-in 4.7s forwards;
+}
+.toast-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 20px;
+  block-size: 20px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.25);
+  font-weight: 700;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.95);
+  }
+}
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}

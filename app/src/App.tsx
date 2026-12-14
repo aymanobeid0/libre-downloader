@@ -4,6 +4,7 @@ import { NavBar } from "./components/NavBar";
 import { StatusBar } from "./components/StatusBar";
 import { TopBar } from "./components/TopBar";
 import { ServiceDown } from "./components/ServiceDown";
+import { Toaster } from "./components/Toaster";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { useDaemonEvents } from "./lib/events";
 import { DownloadsPage } from "./pages/DownloadsPage";
@@ -27,6 +28,7 @@ function Shell() {
       </main>
       <StatusBar />
       <AddDialog />
+      <Toaster />
     </div>
   );
 }

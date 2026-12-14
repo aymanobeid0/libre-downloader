@@ -1,3 +1,4 @@
+import { RefreshLink } from "../components/RefreshLink";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -107,6 +108,7 @@ export function DownloadWindow() {
       <SegmentBar segments={segments.data ?? []} total={d.total_size} />
 
       {d.error && <div className="error-box">{d.error}</div>}
+      <RefreshLink download={d} compact />
 
       {confirmCancel ? (
         <div className="confirm">
