@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Icon } from "../components/icons";
 import { api } from "../lib/api";
+import { useUi } from "../lib/store";
 import { useTheme, type ThemePref } from "../lib/theme";
 import { appVersion, inApp, useUpdate } from "../lib/update";
 import type { ProxySettings, Schedule, Settings, WhenDone } from "../lib/types";
@@ -11,6 +12,7 @@ export function SettingsPage() {
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const theme = useTheme();
+  const conn = useUi((s) => s.conn);
   const { data } = useQuery({ queryKey: ["settings"], queryFn: api.settings });
   const [form, setForm] = useState<Settings | null>(null);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
@@ -19,7 +21,12 @@ export function SettingsPage() {
     if (data) setForm(data);
   }, [data]);
 
-  if (!form) return <div className="page muted">…</div>;
+  if (!form) {
+    // Without the service there is nothing to edit, but updating still works
+    // (and may be the fix).
+    if (conn === "offline") return <div className="page settings">{inApp() && <AboutCard />}</div>;
+    return <div className="page muted">…</div>;
+  }
 
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setForm({ ...form, [k]: v });
   const setSched = (p: Partial<Schedule>) => set("schedule", { ...form.schedule, ...p });
