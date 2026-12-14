@@ -1,10 +1,14 @@
 # Collects the installers built by `tauri build`, writes latest.json for the
 # updater (pointing at the MSI) and publishes them as a GitHub Release.
-param([Parameter(Mandatory)] [string] $Repo)
+#
+# latest.json also goes to the fixed "updater" release, which the app checks
+# first: while a new release is still building (or if one is broken), the app
+# keeps seeing the last good feed instead of "no valid release JSON".
+param([Parameter(Mandatory)] [string] $Repo, [string] $Tag = '')
 $ErrorActionPreference = 'Stop'
 
 $version = (Get-Content app/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
-$tag = "v$version"
+$tag = if ($Tag) { $Tag } else { "v$version" }
 $bundle = 'app/src-tauri/target/release/bundle'
 $out = New-Item -ItemType Directory -Force dist-release
 
@@ -42,3 +46,15 @@ if ($LASTEXITCODE -eq 0) {
   gh release create $tag @files --repo $Repo --title "Libre Downloader $version" --generate-notes
 }
 if ($LASTEXITCODE -ne 0) { throw "publishing the release failed" }
+
+# The update feed, only once everything above is published.
+$feed = 'updater'
+gh release view $feed --repo $Repo *> $null
+if ($LASTEXITCODE -eq 0) {
+  gh release upload $feed "$out/latest.json" --repo $Repo --clobber
+} else {
+  gh release create $feed "$out/latest.json" --repo $Repo --prerelease --latest=false `
+    --title "Update feed (do not delete)" `
+    --notes "latest.json for the app's automatic updates. It is replaced by every release build."
+}
+if ($LASTEXITCODE -ne 0) { throw "publishing the update feed failed" }

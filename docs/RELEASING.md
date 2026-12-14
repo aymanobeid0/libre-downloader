@@ -1,7 +1,9 @@
 # Releasing · إصدار نسخة
 
 Windows installers are built on GitHub (an MSI can only be built on Windows)
-by `.github/workflows/release.yml`. It runs only when a version tag is pushed.
+by `.github/workflows/release.yml`. It runs when a version tag (`v0.7.1`, or
+`0.7.1`) is pushed, e.g. by publishing a release on GitHub. Create the release
+*after* the version's pull request is merged, on `main`.
 
 ## One-time setup
 
@@ -26,9 +28,11 @@ The updater only installs files signed with the project's key.
    - their `.sig` signatures and `latest.json` for the updater,
    - the browser extension as a zip.
 
-Installed apps check
-`https://github.com/aymanobeid0/libre-downloader/releases/latest/download/latest.json`
-a few seconds after they start (and from Settings → About). Updating
+The build also copies `latest.json` to the fixed **updater** release (a
+pre-release named "Update feed"; do not delete it). Installed apps check
+`https://github.com/aymanobeid0/libre-downloader/releases/download/updater/latest.json`
+first and the latest release's `latest.json` second, so a release that is
+still building, or a broken one, never breaks updates. They check a few seconds after they start (and from Settings → About). Updating
 downloads the MSI, stops the download service, installs, and reopens the app;
 unfinished downloads continue.
 
