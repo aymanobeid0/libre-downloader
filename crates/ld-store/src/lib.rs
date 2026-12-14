@@ -50,6 +50,45 @@ macro_rules! columns {
     };
 }
 
+/// The migration checksums cover the SQL text byte for byte, so the same file
+/// checked out with CRLF (Windows) or LF (elsewhere) line endings looks
+/// "modified" to an existing database. When an applied migration differs from
+/// ours only by its line endings, record our checksum instead.
+async fn repair_line_endings(pool: &SqlitePool, migrator: &sqlx::migrate::Migrator) -> Result<()> {
+    use sha2::{Digest, Sha384};
+    let table: Option<String> =
+        sqlx::query_scalar("SELECT name FROM sqlite_master WHERE type = 'table' AND name = '_sqlx_migrations'")
+            .fetch_optional(pool)
+            .await?;
+    if table.is_none() {
+        return Ok(());
+    }
+    let applied: Vec<(i64, Vec<u8>)> = sqlx::query_as("SELECT version, checksum FROM _sqlx_migrations")
+        .fetch_all(pool)
+        .await?;
+    for m in migrator.iter() {
+        let Some((_, stored)) = applied.iter().find(|(v, _)| *v == m.version) else {
+            continue;
+        };
+        if stored.as_slice() == &*m.checksum {
+            continue;
+        }
+        let lf = m.sql.as_str().replace("\r\n", "\n");
+        let crlf = lf.replace('\n', "\r\n");
+        let same_text = [lf, crlf]
+            .iter()
+            .any(|text| Sha384::digest(text.as_bytes()).as_slice() == stored.as_slice());
+        if same_text {
+            sqlx::query("UPDATE _sqlx_migrations SET checksum = ? WHERE version = ?")
+                .bind(&*m.checksum)
+                .bind(m.version)
+                .execute(pool)
+                .await?;
+        }
+    }
+    Ok(())
+}
+
 impl Store {
     /// Open (or create) the database and apply migrations.
     pub async fn open(path: &Path) -> Result<Self> {
@@ -66,10 +105,11 @@ impl Store {
             .connect_with(opts)
             .await
             .with_context(|| format!("opening {}", path.display()))?;
-        sqlx::migrate!("./migrations")
-            .run(&pool)
+        let migrator = sqlx::migrate!("./migrations");
+        repair_line_endings(&pool, &migrator)
             .await
-            .context("migrating the database")?;
+            .context("checking applied migrations")?;
+        migrator.run(&pool).await.context("migrating the database")?;
         Ok(Self { pool })
     }
 
@@ -258,6 +298,38 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let s = Store::open(&dir.path().join("library.db")).await.unwrap();
         (dir, s)
+    }
+
+    #[tokio::test]
+    async fn reopens_a_database_migrated_with_other_line_endings() {
+        use sha2::{Digest, Sha384};
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("library.db");
+        let s = Store::open(&path).await.unwrap();
+        // Pretend migration 1 was applied from a CRLF checkout.
+        let migrator = sqlx::migrate!("./migrations");
+        let first = migrator.iter().next().unwrap();
+        let crlf = first.sql.as_str().replace("\r\n", "\n").replace('\n', "\r\n");
+        sqlx::query("UPDATE _sqlx_migrations SET checksum = ? WHERE version = ?")
+            .bind(Sha384::digest(crlf.as_bytes()).to_vec())
+            .bind(first.version)
+            .execute(&s.pool)
+            .await
+            .unwrap();
+        s.pool.close().await;
+        let s = Store::open(&path).await.unwrap();
+        s.pool.close().await;
+
+        // A real change is still refused.
+        let p = SqlitePool::connect(&format!("sqlite://{}", path.display()))
+            .await
+            .unwrap();
+        sqlx::query("UPDATE _sqlx_migrations SET checksum = x'00' WHERE version = 1")
+            .execute(&p)
+            .await
+            .unwrap();
+        p.close().await;
+        assert!(Store::open(&path).await.is_err());
     }
 
     fn new(url: &str, priority: i64) -> NewDownload {
