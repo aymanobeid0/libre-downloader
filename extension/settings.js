@@ -4,6 +4,7 @@ export const HOST = "org.libredownloader.host";
 
 export const DEFAULTS = {
   enabled: true,
+  videoButton: true,
   minSizeMB: 1,
   exts: [
     "zip rar 7z tar gz xz bz2 zst",

@@ -11,8 +11,8 @@ use std::time::{Duration, Instant};
 use ld_core::{DownloadOptions, Downloader, Paths, Progress, RateLimiter, Target, probe::sanitize_filename};
 use ld_protocol::config::DataDir;
 use ld_protocol::{
-    AddDownload, Download, DownloadId, DownloadStatus, Event, ProxyMode, ProxySettings, SegmentView, Settings,
-    UpdateDownload,
+    AddDownload, Download, DownloadId, DownloadStatus, Event, MediaInfo, ProbeMedia, ProxyMode, ProxySettings,
+    SegmentView, Settings, UpdateDownload,
 };
 use ld_store::{NewDownload, Store};
 use tokio::sync::{Notify, broadcast};
@@ -58,6 +58,8 @@ pub struct Manager {
     scheduled_run: AtomicBool,
     /// Fixed (weekday, minute) instead of the real local time, for tests.
     test_clock: Mutex<Option<(u8, u32)>>,
+    /// yt-dlp and ffmpeg, for video pages.
+    tools: crate::media::Tools,
 }
 
 /// How often the schedule is checked for its window opening or closing.
@@ -73,7 +75,6 @@ impl Manager {
         let (events, _) = broadcast::channel(1024);
         Ok(Arc::new(Self {
             store,
-            data,
             global_limiter: RateLimiter::new(settings.speed_limit),
             settings: RwLock::new(settings),
             events,
@@ -82,6 +83,8 @@ impl Manager {
             window_open: AtomicBool::new(true),
             scheduled_run: AtomicBool::new(false),
             test_clock: Mutex::new(None),
+            tools: crate::media::Tools::new(data.path().join("tools")),
+            data,
         }))
     }
 
@@ -260,13 +263,32 @@ impl Manager {
 
     // ---- commands -------------------------------------------------------
 
+    /// What a video page offers (qualities), via yt-dlp.
+    pub async fn probe_media(&self, req: ProbeMedia) -> Result<MediaInfo> {
+        let url = reqwest_url(&req.url)?;
+        let proxy = engine_proxy(&self.settings.read().unwrap().proxy);
+        crate::media::probe(&self.tools, &ProbeMedia { url, ..req }, &proxy)
+            .await
+            .map_err(|e| Error::Invalid(format!("{e:#}")))
+    }
+
     pub async fn add(&self, req: AddDownload) -> Result<Download> {
         let url = reqwest_url(&req.url)?;
         let settings = self.settings();
+        let save_dir = req.save_dir.unwrap_or(settings.download_dir);
+        let mut file_name = req.file_name.as_deref().map(sanitize_filename);
+        if let Some(code) = &req.media_format {
+            if !crate::media::valid_code(code) {
+                return Err(Error::Invalid(format!("unknown video quality {code:?}")));
+            }
+            // yt-dlp can't number names itself: pick a free one now.
+            let name = file_name.unwrap_or_else(|| "video.mp4".into());
+            file_name = Some(free_name(Path::new(&save_dir), &name));
+        }
         let new = NewDownload {
             url,
-            file_name: req.file_name.as_deref().map(sanitize_filename),
-            save_dir: req.save_dir.unwrap_or(settings.download_dir),
+            file_name,
+            save_dir,
             status: Some(if req.paused {
                 DownloadStatus::Paused
             } else {
@@ -277,6 +299,8 @@ impl Manager {
             speed_limit: req.speed_limit.filter(|&l| l > 0),
             sha256: req.sha256,
             headers: req.headers,
+            media_format: req.media_format,
+            total_size: None,
         };
         let d = self.store.insert(new).await?;
         info!(id = d.id, url = %d.url, "added");
@@ -336,7 +360,11 @@ impl Manager {
         self.stop_job(id).await?;
         if delete_file && let Some(name) = &d.file_name {
             let paths = Paths::for_output(Path::new(&d.save_dir).join(name));
-            for p in [&paths.part, &paths.state, &paths.output] {
+            let mut files = vec![paths.part, paths.state, paths.output];
+            if d.media_format.is_some() {
+                files.extend(crate::media::partial_files(Path::new(&d.save_dir), name));
+            }
+            for p in &files {
                 match tokio::fs::remove_file(p).await {
                     Ok(()) => {}
                     Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
@@ -428,6 +456,50 @@ impl Manager {
         let me = self.clone();
         let p = progress.clone();
         let url = d.url.clone();
+        if let Some(code) = d.media_format.clone() {
+            let global = self.settings.read().unwrap().speed_limit;
+            let rate_limit = match (d.speed_limit.unwrap_or(0), global) {
+                (0, g) => g,
+                (own, 0) => own,
+                (own, g) => own.min(g),
+            };
+            let headers = opts.headers.clone();
+            let proxy = opts.proxy.clone();
+            let file_name = d.file_name.clone().unwrap_or_else(|| "video.mp4".into());
+            let dir = PathBuf::from(&d.save_dir);
+            let connections = d.connections;
+            {
+                let mut jobs = self.jobs.lock().unwrap();
+                let handle = tokio::spawn(async move {
+                    let job = crate::media::Job {
+                        url: &url,
+                        code: &code,
+                        dir: &dir,
+                        file_name: &file_name,
+                        headers: &headers,
+                        proxy,
+                        rate_limit,
+                        connections,
+                    };
+                    let result = tokio::select! {
+                        r = crate::media::run(&me.tools, job, p.clone()) => r,
+                        _ = me.report_progress(id, p.clone()) => unreachable!(),
+                    };
+                    me.finish(id, &p, result).await;
+                });
+                jobs.insert(
+                    id,
+                    Job {
+                        handle,
+                        progress,
+                        limiter,
+                    },
+                );
+            }
+            info!(id, "started (video)");
+            let _ = self.changed(id).await;
+            return Ok(());
+        }
         // Hold the lock while spawning so the job can't finish before it is registered.
         {
             let mut jobs = self.jobs.lock().unwrap();
@@ -526,6 +598,22 @@ impl Manager {
         let _ = self.changed(id).await;
         self.wake.notify_one();
     }
+}
+
+/// `name`, or `name (1).ext`, `name (2).ext`... whichever doesn't exist yet in `dir`.
+fn free_name(dir: &Path, name: &str) -> String {
+    let (stem, ext) = match name.rsplit_once('.') {
+        Some((s, e)) if !s.is_empty() => (s.to_owned(), format!(".{e}")),
+        _ => (name.to_owned(), String::new()),
+    };
+    let taken = |n: &str| dir.join(n).exists() || !crate::media::partial_files(dir, n).is_empty();
+    if !taken(name) {
+        return name.to_owned();
+    }
+    (1..)
+        .map(|i| format!("{stem} ({i}){ext}"))
+        .find(|n| !taken(n))
+        .expect("some name is free")
 }
 
 /// Check a manual proxy address.

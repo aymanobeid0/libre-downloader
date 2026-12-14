@@ -1183,3 +1183,71 @@ button,
     animation: none;
   }
 }
+
+/* ---- video qualities in the add dialog ---- */
+.link-button {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  padding: 0;
+  cursor: pointer;
+  font-size: 13px;
+}
+.link-button:disabled {
+  color: var(--muted);
+}
+.media-box {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: banner-in 0.3s ease-out;
+}
+.media-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  overflow: hidden;
+}
+.media-title bdi {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.media-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.media-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+  min-inline-size: 76px;
+  transition: border-color 0.15s, background 0.15s, transform 0.1s;
+}
+.media-option:active {
+  transform: scale(0.96);
+}
+.media-option.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.media-option.audio.on {
+  border-color: #e0a12b;
+  background: #e0a12b22;
+}

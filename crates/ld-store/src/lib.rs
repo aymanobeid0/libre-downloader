@@ -31,6 +31,9 @@ pub struct NewDownload {
     pub speed_limit: Option<u64>,
     pub sha256: Option<String>,
     pub headers: Vec<(String, String)>,
+    pub media_format: Option<String>,
+    /// Known size up front (e.g. a video's estimate).
+    pub total_size: Option<u64>,
 }
 
 #[derive(Clone)]
@@ -43,7 +46,7 @@ pub struct Store {
 macro_rules! columns {
     () => {
         "id, url, file_name, save_dir, status, priority, total_size, downloaded, \
-         connections, speed_limit, sha256, error, created_at, completed_at"
+         connections, speed_limit, sha256, error, created_at, completed_at, media_format"
     };
 }
 
@@ -73,8 +76,8 @@ impl Store {
     pub async fn insert(&self, d: NewDownload) -> Result<Download> {
         let mut tx = self.pool.begin().await?;
         let id: i64 = sqlx::query(
-            "INSERT INTO downloads (url, file_name, save_dir, status, priority, connections, speed_limit, sha256, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
+            "INSERT INTO downloads (url, file_name, save_dir, status, priority, connections, speed_limit, sha256, created_at, media_format, total_size)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
         )
         .bind(&d.url)
         .bind(&d.file_name)
@@ -85,6 +88,8 @@ impl Store {
         .bind(d.speed_limit.map(|v| v as i64))
         .bind(&d.sha256)
         .bind(now())
+        .bind(&d.media_format)
+        .bind(d.total_size.map(|v| v as i64))
         .fetch_one(&mut *tx)
         .await?
         .try_get(0)?;
@@ -241,6 +246,7 @@ fn from_row(r: &SqliteRow) -> Result<Download> {
         error: r.try_get("error")?,
         created_at: r.try_get("created_at")?,
         completed_at: r.try_get("completed_at")?,
+        media_format: r.try_get("media_format")?,
     })
 }
 

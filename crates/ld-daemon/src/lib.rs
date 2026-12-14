@@ -5,6 +5,7 @@
 
 pub mod api;
 pub mod manager;
+pub mod media;
 mod power;
 
 use std::net::{Ipv4Addr, SocketAddr};

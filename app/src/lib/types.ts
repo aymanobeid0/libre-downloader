@@ -17,6 +17,8 @@ export interface Download {
   error: string | null;
   created_at: number;
   completed_at: number | null;
+  /** Set for video/audio fetched from a web page (yt-dlp). */
+  media_format?: string | null;
 }
 
 export interface AddDownload {
@@ -29,6 +31,25 @@ export interface AddDownload {
   sha256?: string;
   headers?: [string, string][];
   paused?: boolean;
+  media_format?: string;
+}
+
+export interface MediaOption {
+  label: string;
+  kind: "video" | "audio";
+  format: string;
+  ext: string;
+  file_name: string;
+  size: number | null;
+  height: number | null;
+}
+
+export interface MediaInfo {
+  title: string;
+  thumbnail: string | null;
+  duration: number | null;
+  site: string;
+  options: MediaOption[];
 }
 
 export interface UpdateDownload {

@@ -71,6 +71,10 @@ pub struct Download {
     /// Unix seconds.
     pub created_at: i64,
     pub completed_at: Option<i64>,
+    /// Set for video/audio from a web page, fetched with yt-dlp: the chosen
+    /// quality (see [`MediaOption::format`]).
+    #[serde(default)]
+    pub media_format: Option<String>,
 }
 
 /// `POST /v1/downloads`
@@ -97,6 +101,57 @@ pub struct AddDownload {
     /// Add without starting.
     #[serde(default)]
     pub paused: bool,
+    /// Fetch a video/audio page with yt-dlp in this quality
+    /// ([`MediaOption::format`] from `POST /v1/media/probe`). `file_name`
+    /// should then be the option's suggested name.
+    #[serde(default)]
+    pub media_format: Option<String>,
+}
+
+/// `POST /v1/media/probe`: what a video page offers.
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+pub struct ProbeMedia {
+    pub url: String,
+    /// Cookies, referer and user agent from the browser, when the page needs them.
+    #[serde(default)]
+    pub headers: Vec<(String, String)>,
+}
+
+/// The answer to [`ProbeMedia`].
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct MediaInfo {
+    pub title: String,
+    pub thumbnail: Option<String>,
+    /// Seconds.
+    pub duration: Option<f64>,
+    /// Site name as yt-dlp knows it, e.g. "youtube".
+    pub site: String,
+    /// Best first.
+    pub options: Vec<MediaOption>,
+}
+
+/// One quality to choose from.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct MediaOption {
+    /// "1080p", "720p60", "Audio"...
+    pub label: String,
+    pub kind: MediaKind,
+    /// Opaque; pass back as [`AddDownload::media_format`].
+    pub format: String,
+    /// Extension of the file it produces ("mp4", "m4a", "mp3").
+    pub ext: String,
+    /// Suggested file name (title + extension).
+    pub file_name: String,
+    /// Estimated size in bytes, when the site says.
+    pub size: Option<u64>,
+    pub height: Option<u32>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum MediaKind {
+    Video,
+    Audio,
 }
 
 /// `PATCH /v1/downloads/{id}`. Absent fields are left as they are.

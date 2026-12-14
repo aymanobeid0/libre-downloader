@@ -138,6 +138,16 @@ impl Progress {
     pub fn output_path(&self) -> Option<&Path> {
         self.output.get().map(PathBuf::as_path)
     }
+    /// For downloads done by another program (e.g. yt-dlp): report its progress.
+    pub fn report(&self, downloaded: u64, total: Option<u64>, connections: usize) {
+        self.downloaded.store(downloaded, Ordering::Relaxed);
+        self.total.store(total.unwrap_or(0), Ordering::Relaxed);
+        self.connections.store(connections, Ordering::Relaxed);
+    }
+    /// For downloads done by another program: where the file ended up.
+    pub fn set_output_path(&self, path: PathBuf) {
+        let _ = self.output.set(path);
+    }
 }
 
 /// Paths used for one download.

@@ -14,7 +14,9 @@ use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use ld_protocol::{AddDownload, ApiError, Download, DownloadId, SegmentView, Settings, UpdateDownload};
+use ld_protocol::{
+    AddDownload, ApiError, Download, DownloadId, MediaInfo, ProbeMedia, SegmentView, Settings, UpdateDownload,
+};
 use serde::Deserialize;
 use tokio::sync::broadcast::error::RecvError;
 use tower_http::cors::{AllowOrigin, CorsLayer};
@@ -48,6 +50,7 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/downloads/{id}/pause", post(pause))
         .route("/v1/downloads/{id}/resume", post(resume))
         .route("/v1/downloads/{id}/segments", get(segments))
+        .route("/v1/media/probe", post(probe_media))
         .route("/v1/settings", get(get_settings).put(put_settings))
         .route("/v1/events", get(events))
         .route("/v1/shutdown", post(shutdown))
@@ -135,6 +138,10 @@ async fn list(State(st): State<AppState>) -> ApiResult<Json<Vec<Download>>> {
 
 async fn add(State(st): State<AppState>, Json(req): Json<AddDownload>) -> ApiResult<(StatusCode, Json<Download>)> {
     Ok((StatusCode::CREATED, Json(st.manager.add(req).await?)))
+}
+
+async fn probe_media(State(st): State<AppState>, Json(req): Json<ProbeMedia>) -> ApiResult<Json<MediaInfo>> {
+    Ok(Json(st.manager.probe_media(req).await?))
 }
 
 async fn get_one(State(st): State<AppState>, Path(id): Path<DownloadId>) -> ApiResult<Json<Download>> {

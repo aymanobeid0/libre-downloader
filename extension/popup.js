@@ -25,6 +25,8 @@ async function checkHost() {
 async function init() {
   const s = await loadSettings();
   $("enabled").checked = s.enabled;
+  $("videoButton").checked = s.videoButton;
+  $("videoButton").onchange = (e) => saveSettings({ videoButton: e.target.checked });
   $("minSize").value = s.minSizeMB;
   $("exts").value = s.exts;
   $("enabled").addEventListener("change", (e) => saveSettings({ enabled: e.target.checked }));

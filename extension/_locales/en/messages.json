@@ -56,5 +56,32 @@
   "langCode": {
     "message": "en",
     "description": "Language code of this translation; not shown"
+  },
+  "videoButton": {
+    "message": "Download"
+  },
+  "videoButtonLabel": {
+    "message": "Show a download button on videos"
+  },
+  "videoChecking": {
+    "message": "Looking for qualities…"
+  },
+  "videoNone": {
+    "message": "No video found on this page"
+  },
+  "videoAudio": {
+    "message": "audio"
+  },
+  "videoFile": {
+    "message": "Download this video file"
+  },
+  "videoSending": {
+    "message": "Sending…"
+  },
+  "videoSent": {
+    "message": "Sent to Libre Downloader ✓"
+  },
+  "videoAny": {
+    "message": "Video"
   }
 }
