@@ -42,8 +42,10 @@ Windows: download `LibreDownloader_<version>_x64.msi` (or the `-setup.exe`,
 which needs no admin rights) from
 [Releases](https://github.com/aymanobeid0/libre-downloader/releases). The app
 updates itself: it offers new versions on start and in Settings → About. The
-browser extension is in the `extension` folder of the install directory (and
-as a zip in each release). Publishing a version: [docs/RELEASING.md](docs/RELEASING.md).
+browser extension: Settings → Browser extension shows the folder to load it
+from (`%APPDATA%\LibreDownloader\extension` on Windows). The app refreshes
+that folder on every start and the extension reloads itself after an update,
+so it is loaded once. It is also a zip in each release. Publishing a version: [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Try it · جرّبه
 
@@ -96,7 +98,9 @@ To work on the UI in a browser instead, run the daemon with
 1. Put `ld-native-host` next to `ld-daemon` and run `ld-native-host install` once
    (the desktop app also does this every time it starts).
 2. Open `chrome://extensions` (or `edge://extensions`), turn on Developer mode,
-   click "Load unpacked" and pick the `extension/` folder.
+   click "Load unpacked" and pick the folder shown in Settings → Browser
+   extension (`install` copies the shipped `extension/` there and keeps it up
+   to date; from a source checkout, pick `extension/` itself).
 
 Downloads of the listed file types (default: archives, programs, video, audio,
 PDF; over 1 MB) go to Libre Downloader with the page's cookies and referer, so

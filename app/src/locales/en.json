@@ -199,5 +199,14 @@
     "size": "{{size}} in total",
     "clear": "Clear selection",
     "hint": "Ctrl+click adds or removes one, Shift+click selects a range, Ctrl+A selects all, Delete deletes."
+  },
+  "ext": {
+    "title": "Browser extension",
+    "step1": "Open chrome://extensions (or edge://extensions) and turn on Developer mode.",
+    "step2": "Click \"Load unpacked\" and choose the folder below. (If you loaded it from another folder before, remove that one first.)",
+    "step3": "Pin it to the toolbar if you like.",
+    "copy": "Copy path",
+    "copied": "Path copied",
+    "auto": "Load it from this folder once: every update of the app refreshes the extension by itself."
   }
 }

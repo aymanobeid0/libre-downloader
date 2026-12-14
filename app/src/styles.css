@@ -1438,3 +1438,25 @@ button.nav-tab:disabled {
   opacity: 0.45;
   cursor: default;
 }
+
+/* Extension card. */
+.steps {
+  margin: 0;
+  padding-inline-start: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+code.path {
+  display: block;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.row-actions {
+  display: flex;
+  gap: 8px;
+}

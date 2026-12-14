@@ -104,7 +104,60 @@ pub fn install(data: &DataDir) -> Result<Vec<String>> {
             Err(e) => done.push(format!("{}: skipped ({e:#})", b.name)),
         }
     }
+
+    // The extension ships beside this exe; browsers load it from our data
+    // folder, which updates the files in place and never goes away.
+    if let Some(shipped) = exe.parent().map(|d| d.join("extension"))
+        && shipped.join("manifest.json").is_file()
+    {
+        let dest = data.extension_dir();
+        match sync_dir(&shipped, &dest) {
+            Ok(n) => done.push(format!("extension: {} ({n} files changed)", dest.display())),
+            Err(e) => done.push(format!("extension: not copied ({e:#})")),
+        }
+    }
     Ok(done)
+}
+
+/// Make `dest` an exact copy of `src`, touching only files that differ.
+/// Returns how many files were written or removed.
+pub fn sync_dir(src: &Path, dest: &Path) -> Result<usize> {
+    std::fs::create_dir_all(dest).with_context(|| format!("creating {}", dest.display()))?;
+    let mut changed = 0;
+    let mut keep = std::collections::HashSet::new();
+    for entry in std::fs::read_dir(src)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        keep.insert(name.clone());
+        let (from, to) = (entry.path(), dest.join(&name));
+        if entry.file_type()?.is_dir() {
+            if to.is_file() {
+                std::fs::remove_file(&to)?;
+            }
+            changed += sync_dir(&from, &to)?;
+        } else {
+            let new = std::fs::read(&from)?;
+            if std::fs::read(&to).ok().as_deref() != Some(new.as_slice()) {
+                if to.is_dir() {
+                    std::fs::remove_dir_all(&to)?;
+                }
+                std::fs::write(&to, &new).with_context(|| format!("writing {}", to.display()))?;
+                changed += 1;
+            }
+        }
+    }
+    for entry in std::fs::read_dir(dest)? {
+        let entry = entry?;
+        if !keep.contains(&entry.file_name()) {
+            if entry.file_type()?.is_dir() {
+                std::fs::remove_dir_all(entry.path())?;
+            } else {
+                std::fs::remove_file(entry.path())?;
+            }
+            changed += 1;
+        }
+    }
+    Ok(changed)
 }
 
 pub fn uninstall(data: &DataDir) -> Result<Vec<String>> {
@@ -213,6 +266,25 @@ fn unregister(b: &Browser) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn extension_folder_is_kept_in_step() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (src, dest) = (tmp.path().join("src"), tmp.path().join("dest"));
+        std::fs::create_dir_all(src.join("icons")).unwrap();
+        std::fs::write(src.join("manifest.json"), "v1").unwrap();
+        std::fs::write(src.join("icons/a.png"), "a").unwrap();
+        assert_eq!(sync_dir(&src, &dest).unwrap(), 2);
+        assert_eq!(sync_dir(&src, &dest).unwrap(), 0, "nothing to do the second time");
+
+        std::fs::write(src.join("manifest.json"), "v2").unwrap();
+        std::fs::remove_file(src.join("icons/a.png")).unwrap();
+        std::fs::write(dest.join("stale.js"), "old").unwrap();
+        assert_eq!(sync_dir(&src, &dest).unwrap(), 3);
+        assert_eq!(std::fs::read_to_string(dest.join("manifest.json")).unwrap(), "v2");
+        assert!(!dest.join("icons/a.png").exists());
+        assert!(!dest.join("stale.js").exists());
+    }
 
     #[test]
     fn manifests_name_the_right_extension() {
