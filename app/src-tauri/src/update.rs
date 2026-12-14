@@ -30,7 +30,13 @@ fn text(e: impl std::fmt::Display) -> String {
 /// A newer version, if there is one.
 #[tauri::command]
 pub async fn check_update(app: AppHandle) -> Result<Option<UpdateInfo>, String> {
-    let update = app.updater().map_err(text)?.check().await.map_err(text)?;
+    let update = match app.updater().map_err(text)?.check().await {
+        Ok(u) => u,
+        // No feed answered with a valid file (e.g. a release still building):
+        // nothing newer to install, so say "up to date" rather than fail.
+        Err(tauri_plugin_updater::Error::ReleaseNotFound) => None,
+        Err(e) => return Err(text(e)),
+    };
     Ok(update.map(|u| UpdateInfo {
         version: u.version.clone(),
         current: u.current_version.clone(),
