@@ -1,0 +1,3 @@
+# Keep text files LF everywhere: SQL migrations are checksummed byte for byte,
+# so a CRLF checkout on Windows would look like a modified migration.
+* text=auto eol=lf

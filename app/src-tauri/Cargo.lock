@@ -2022,7 +2022,7 @@ dependencies = [
 
 [[package]]
 name = "ld-protocol"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "anyhow",
  "dirs 7.0.0",
@@ -2078,7 +2078,7 @@ dependencies = [
 
 [[package]]
 name = "libre-downloader"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "anyhow",
  "ld-protocol",

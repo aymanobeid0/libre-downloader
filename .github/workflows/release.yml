@@ -40,6 +40,14 @@ jobs:
           $v = (Get-Content app/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
           if ("v$v" -ne "${{ github.ref_name }}") { throw "tag ${{ github.ref_name }} but tauri.conf.json says $v" }
 
+      - name: Check SQL migrations have LF line endings
+        # Migration checksums cover the bytes; CRLF here would make existing
+        # databases look modified (see .gitattributes).
+        shell: pwsh
+        run: |
+          $bad = Get-ChildItem crates/ld-store/migrations/*.sql | Where-Object { (Get-Content $_ -Raw) -match "`r" }
+          if ($bad) { throw "CRLF in migrations: $($bad.Name -join ', ')" }
+
       - name: Build the service, browser helper and CLI
         # Static C runtime: without it they need VCRUNTIME140.dll, which not
         # every PC has (the service then silently fails to start).
