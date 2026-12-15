@@ -8,3 +8,4 @@ dist/
 # Release builds
 app/src-tauri/binaries/
 dist-release/
+build/

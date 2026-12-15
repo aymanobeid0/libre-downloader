@@ -83,5 +83,11 @@
   },
   "videoAny": {
     "message": "Video"
+  },
+  "accessNeeded": {
+    "message": "Libre Downloader needs access to websites to catch downloads and show the video button."
+  },
+  "grantAccess": {
+    "message": "Allow on all websites"
   }
 }

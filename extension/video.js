@@ -5,14 +5,15 @@
   if (window.top !== window || window.__ldVideoButton) return;
   window.__ldVideoButton = true;
 
-  const t = (key, ...subs) => chrome.i18n.getMessage(key, subs) || key;
+  const ext = globalThis.browser ?? chrome;
+  const t = (key, ...subs) => ext.i18n.getMessage(key, subs) || key;
   const uiRtl = t("langCode") === "ar";
   const MIN_W = 240;
   const MIN_H = 135;
 
   let enabled = true;
-  chrome.storage.local.get({ videoButton: true }).then((s) => (enabled = s.videoButton));
-  chrome.storage.onChanged.addListener((c) => {
+  ext.storage.local.get({ videoButton: true }).then((s) => (enabled = s.videoButton));
+  ext.storage.onChanged.addListener((c) => {
     if (c.videoButton) {
       enabled = c.videoButton.newValue;
       if (!enabled) hideAll();
@@ -69,9 +70,10 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
       <span></span>
     </button>
-    <div class="panel" dir="${uiRtl ? "rtl" : "ltr"}"></div>`;
+    <div class="panel"></div>`;
   const badge = root.querySelector(".badge");
   const panel = root.querySelector(".panel");
+  panel.dir = uiRtl ? "rtl" : "ltr";
   badge.querySelector("span").textContent = t("videoButton");
   (document.body || document.documentElement).appendChild(host);
 
@@ -209,7 +211,7 @@
     const url = pageUrl();
     let reply;
     try {
-      reply = await chrome.runtime.sendMessage({ type: "ld-probe", url });
+      reply = await ext.runtime.sendMessage({ type: "ld-probe", url });
     } catch {
       reply = { ok: false, error: t("errNoHost") };
     }
@@ -262,7 +264,7 @@
     message(t("videoSending"), "busy");
     let reply;
     try {
-      reply = await chrome.runtime.sendMessage({ type: "ld-add", ...req, referrer: location.href });
+      reply = await ext.runtime.sendMessage({ type: "ld-add", ...req, referrer: location.href });
     } catch {
       reply = { ok: false, error: t("errNoHost") };
     }

@@ -2,8 +2,7 @@
 //! separate video and audio streams that sites like YouTube serve.
 //!
 //! Both tools live in `<data dir>/tools` and are downloaded the first time
-//! they are needed (on Windows, ffmpeg too; elsewhere ffmpeg comes from the
-//! system). yt-dlp updates itself once per service start, because sites
+//! they are needed, ffmpeg too (unless the system has it). yt-dlp updates itself once per service start, because sites
 //! change often.
 //!
 //! Clients never pass yt-dlp options: a quality is one of the short codes
@@ -28,6 +27,21 @@ use tracing::{info, warn};
 const YT_DLP_RELEASE: &str = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/";
 const FFMPEG_WINDOWS: &str =
     "https://github.com/yt-dlp/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl-shared.zip";
+
+/// Static ffmpeg builds for macOS and Linux (a zip per program), by
+/// `<os>/<arch>/release/<program>.zip`.
+const FFMPEG_UNIX: &str = "https://ffmpeg.martin-riedl.de/redirect/latest/";
+
+/// The FFMPEG_UNIX folder for this OS.
+fn ffmpeg_unix_platform() -> Option<&'static str> {
+    match (std::env::consts::OS, std::env::consts::ARCH) {
+        ("macos", "aarch64") => Some("macos/arm64"),
+        ("macos", "x86_64") => Some("macos/amd64"),
+        ("linux", "x86_64") => Some("linux/amd64"),
+        ("linux", "aarch64") => Some("linux/arm64"),
+        _ => None,
+    }
+}
 
 /// YouTube only gives yt-dlp its formats after running its JavaScript, which
 /// needs a JavaScript runtime; Deno is the one yt-dlp prefers.
@@ -167,7 +181,7 @@ impl Tools {
 
     /// Can separate video and audio be joined (now, or after fetching ffmpeg)?
     pub fn can_merge(&self) -> bool {
-        cfg!(windows) || self.find_ffmpeg().is_some()
+        cfg!(windows) || ffmpeg_unix_platform().is_some() || self.find_ffmpeg().is_some()
     }
 
     /// yt-dlp, fetched if missing; our own copy is updated once per start.
@@ -206,18 +220,31 @@ impl Tools {
         Ok(path)
     }
 
-    /// The folder with ffmpeg in it; fetched on Windows if missing.
+    /// The folder with ffmpeg in it; fetched if missing.
     pub async fn ffmpeg(&self, proxy: &ld_core::Proxy) -> Result<Option<PathBuf>> {
         let _guard = self.lock.lock().await;
         if let Some(dir) = self.find_ffmpeg() {
             return Ok(Some(dir));
         }
+        let dest = self.dir.join("ffmpeg");
         if !cfg!(windows) {
-            return Ok(None);
+            let Some(platform) = ffmpeg_unix_platform() else {
+                return Ok(None);
+            };
+            info!("fetching ffmpeg");
+            // ffprobe first: ffmpeg being there is what marks the folder complete.
+            for program in ["ffprobe", "ffmpeg"] {
+                let url = format!("{FFMPEG_UNIX}{platform}/release/{program}.zip");
+                let zip = self.fetch(&url, &format!("{program}.zip"), proxy).await?;
+                let (zip2, dest2) = (zip.clone(), dest.join(program));
+                std::fs::create_dir_all(&dest)?;
+                tokio::task::spawn_blocking(move || unpack_one(&zip2, program, &dest2)).await??;
+                let _ = std::fs::remove_file(&zip);
+            }
+            return Ok(Some(dest));
         }
         info!("fetching ffmpeg");
         let zip = self.fetch(FFMPEG_WINDOWS, "ffmpeg.zip", proxy).await?;
-        let dest = self.dir.join("ffmpeg");
         let zip2 = zip.clone();
         let dest2 = dest.clone();
         tokio::task::spawn_blocking(move || unpack_ffmpeg(&zip2, &dest2)).await??;
@@ -274,12 +301,20 @@ fn unpack_ffmpeg(zip: &Path, dest: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Take one file out of a zip (Deno's zips hold just the program).
+/// Take one program out of a zip, wherever it is inside (Deno's and the
+/// ffmpeg zips hold just the program).
 fn unpack_one(zip: &Path, file: &str, dest: &Path) -> Result<()> {
     let mut archive = zip::ZipArchive::new(std::fs::File::open(zip)?)?;
-    let mut entry = archive
-        .by_name(file)
+    let index = (0..archive.len())
+        .find(|&i| {
+            archive.by_index(i).is_ok_and(|e| {
+                e.is_file()
+                    && e.enclosed_name()
+                        .is_some_and(|p| p.file_name().is_some_and(|n| n == file))
+            })
+        })
         .with_context(|| format!("{file} was not in the download"))?;
+    let mut entry = archive.by_index(index)?;
     let tmp = dest.with_extension("unpack");
     {
         let mut out = std::fs::File::create(&tmp)?;
@@ -743,6 +778,24 @@ mod tests {
         let dest = dir.path().join(exe("deno"));
         unpack_one(&zip_path, &exe("deno"), &dest).unwrap();
         assert_eq!(std::fs::read(&dest).unwrap(), b"runtime");
+    }
+
+    #[test]
+    fn finds_the_program_inside_a_folder_in_the_zip() {
+        use std::io::Write;
+        let dir = tempfile::tempdir().unwrap();
+        let zip_path = dir.path().join("ffmpeg.zip");
+        let mut w = zip::ZipWriter::new(std::fs::File::create(&zip_path).unwrap());
+        let opts = zip::write::SimpleFileOptions::default();
+        w.start_file("ffmpeg.txt", opts).unwrap();
+        w.write_all(b"notes").unwrap();
+        w.start_file("build/ffmpeg", opts).unwrap();
+        w.write_all(b"program").unwrap();
+        w.finish().unwrap();
+        let dest = dir.path().join("ffmpeg");
+        unpack_one(&zip_path, "ffmpeg", &dest).unwrap();
+        assert_eq!(std::fs::read(&dest).unwrap(), b"program");
+        assert!(unpack_one(&zip_path, "ffprobe", &dir.path().join("ffprobe")).is_err());
     }
 
     #[test]
