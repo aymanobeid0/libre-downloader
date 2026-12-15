@@ -1297,7 +1297,7 @@ checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
 
 [[package]]
 name = "ld-cli"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "anyhow",
  "clap",
@@ -1312,7 +1312,7 @@ dependencies = [
 
 [[package]]
 name = "ld-core"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "anyhow",
  "futures-util",
@@ -1331,7 +1331,7 @@ dependencies = [
 
 [[package]]
 name = "ld-daemon"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "anyhow",
  "axum",
@@ -1356,7 +1356,7 @@ dependencies = [
 
 [[package]]
 name = "ld-native-host"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "anyhow",
  "dirs",
@@ -1369,7 +1369,7 @@ dependencies = [
 
 [[package]]
 name = "ld-protocol"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "anyhow",
  "dirs",
@@ -1381,7 +1381,7 @@ dependencies = [
 
 [[package]]
 name = "ld-store"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "anyhow",
  "ld-protocol",
