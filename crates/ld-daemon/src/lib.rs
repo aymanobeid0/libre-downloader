@@ -47,7 +47,7 @@ impl Daemon {
         });
         let server = tokio::spawn(async move { axum::serve(listener, app).await });
         let scheduler = tokio::spawn(manager.clone().run_scheduler());
-        info!(%addr, data = %data.path().display(), "daemon listening");
+        info!(%addr, data = %data.path().display(), version = env!("CARGO_PKG_VERSION"), "daemon listening");
         Ok(Self {
             addr,
             manager,

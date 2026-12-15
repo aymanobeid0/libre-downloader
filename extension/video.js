@@ -120,11 +120,17 @@
     clearTimeout(hideTimer);
   }
 
-  function hideSoon() {
+  // Like a player's own controls: the badge shows while the pointer moves over
+  // the video, and goes a moment after it leaves or stops moving. It stays
+  // while the pointer is on it or its menu is open.
+  const LEAVE_MS = 800;
+  const IDLE_MS = 2500;
+
+  function hideSoon(ms = LEAVE_MS) {
     clearTimeout(hideTimer);
     hideTimer = setTimeout(() => {
-      if (!panelOpen) badge.classList.remove("show");
-    }, 2500);
+      if (!panelOpen && !badge.matches(":hover")) badge.classList.remove("show");
+    }, ms);
   }
 
   function hideAll() {
@@ -142,11 +148,16 @@
         const r = v.getBoundingClientRect();
         return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
       });
-      if (v) show(v);
-      else if (!badge.matches(":hover")) hideSoon();
+      if (v) {
+        show(v);
+        hideSoon(IDLE_MS);
+      } else if (!badge.matches(":hover")) hideSoon();
     },
     { passive: true },
   );
+  // The pointer left the page (or the window lost focus): no more moves will come.
+  document.documentElement.addEventListener("pointerleave", () => hideSoon());
+  addEventListener("blur", () => hideSoon());
   addEventListener("scroll", place, { passive: true });
   addEventListener("resize", place);
   document.addEventListener("fullscreenchange", () => {
@@ -273,4 +284,5 @@
     }
   });
   badge.addEventListener("pointerenter", () => clearTimeout(hideTimer));
+  badge.addEventListener("pointerleave", () => hideSoon());
 })();

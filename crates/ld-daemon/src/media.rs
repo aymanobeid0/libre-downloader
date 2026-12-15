@@ -148,32 +148,21 @@ impl Tools {
 
     /// The JavaScript runtime for yt-dlp. With `fetch`, downloaded when
     /// missing; without it, only one that is already there.
-    pub async fn deno(&self, proxy: &ld_core::Proxy, fetch: bool) -> Option<PathBuf> {
+    pub async fn deno(&self, proxy: &ld_core::Proxy, fetch: bool) -> Result<Option<PathBuf>> {
         let _guard = self.lock.lock().await;
         if let Some(p) = self.find_deno() {
-            return Some(p);
+            return Ok(Some(p));
         }
-        if !fetch {
-            return None;
-        }
-        let asset = deno_asset()?;
+        let Some(asset) = deno_asset().filter(|_| fetch) else {
+            return Ok(None);
+        };
         info!("fetching deno");
-        let got = async {
-            let zip = self.fetch(&format!("{DENO_RELEASE}{asset}"), "deno.zip", proxy).await?;
-            let dest = self.dir.join(exe("deno"));
-            let (zip2, dest2) = (zip.clone(), dest.clone());
-            tokio::task::spawn_blocking(move || unpack_one(&zip2, &exe("deno"), &dest2)).await??;
-            let _ = std::fs::remove_file(&zip);
-            anyhow::Ok(dest)
-        }
-        .await;
-        match got {
-            Ok(p) => Some(p),
-            Err(e) => {
-                warn!("deno: {e:#}");
-                None
-            }
-        }
+        let zip = self.fetch(&format!("{DENO_RELEASE}{asset}"), "deno.zip", proxy).await?;
+        let dest = self.dir.join(exe("deno"));
+        let (zip2, dest2) = (zip.clone(), dest.clone());
+        tokio::task::spawn_blocking(move || unpack_one(&zip2, &exe("deno"), &dest2)).await??;
+        let _ = std::fs::remove_file(&zip);
+        Ok(Some(dest))
     }
 
     /// Can separate video and audio be joined (now, or after fetching ffmpeg)?
@@ -305,6 +294,21 @@ fn unpack_one(zip: &Path, file: &str, dest: &Path) -> Result<()> {
     Ok(())
 }
 
+/// The JavaScript runtime for this page, and a note for error messages when
+/// the page needs one and it could not be had.
+async fn js_runtime(tools: &Tools, proxy: &ld_core::Proxy, url: &str) -> (Option<PathBuf>, String) {
+    match tools.deno(proxy, needs_js(url)).await {
+        Ok(d) => (d, String::new()),
+        Err(e) => {
+            warn!("deno: {e:#}");
+            (
+                None,
+                format!(" (the JavaScript runtime YouTube needs could not be downloaded: {e:#})"),
+            )
+        }
+    }
+}
+
 /// Let yt-dlp use our JavaScript runtime.
 fn js_args(cmd: &mut Command, deno: Option<&Path>) {
     if let Some(d) = deno {
@@ -324,7 +328,19 @@ fn command(program: &Path) -> Command {
 }
 
 /// Options every yt-dlp run gets: proxy and the browser's headers.
-fn common_args(cmd: &mut Command, proxy: &ld_core::Proxy, headers: &[(String, String)]) {
+/// The browser's headers worth passing to yt-dlp for this page. For sites
+/// yt-dlp knows well (YouTube), the browser's cookies and User-Agent make it
+/// use the signed-in web player, which needs extra tokens and offers fewer
+/// formats ("Requested format is not available"), so they are left out.
+fn forwarded_headers<'a>(url: &str, headers: &'a [(String, String)]) -> Vec<&'a (String, String)> {
+    let native = needs_js(url);
+    headers
+        .iter()
+        .filter(|(k, _)| !(native && (k.eq_ignore_ascii_case("cookie") || k.eq_ignore_ascii_case("user-agent"))))
+        .collect()
+}
+
+fn common_args(cmd: &mut Command, proxy: &ld_core::Proxy, headers: Vec<&(String, String)>) {
     cmd.args(["--no-playlist", "--no-warnings", "--no-colors", "--encoding", "utf-8"]);
     match proxy {
         ld_core::Proxy::System => {}
@@ -343,17 +359,17 @@ fn common_args(cmd: &mut Command, proxy: &ld_core::Proxy, headers: &[(String, St
 /// Ask yt-dlp what the page offers.
 pub async fn probe(tools: &Tools, req: &ProbeMedia, proxy: &ld_core::Proxy) -> Result<MediaInfo> {
     let yt_dlp = tools.yt_dlp(proxy).await?;
-    let deno = tools.deno(proxy, needs_js(&req.url)).await;
+    let (deno, missing) = js_runtime(tools, proxy, &req.url).await;
     let mut cmd = command(&yt_dlp);
     cmd.arg("-J");
-    common_args(&mut cmd, proxy, &req.headers);
+    common_args(&mut cmd, proxy, forwarded_headers(&req.url, &req.headers));
     js_args(&mut cmd, deno.as_deref());
     cmd.arg("--").arg(&req.url);
     let out = tokio::time::timeout(Duration::from_secs(120), cmd.output())
         .await
         .context("the site took too long to answer")??;
     if !out.status.success() {
-        bail!("{}", last_error(&String::from_utf8_lossy(&out.stderr)));
+        bail!("{}{missing}", last_error(&String::from_utf8_lossy(&out.stderr)));
     }
     let info: Value = serde_json::from_slice(&out.stdout).context("reading yt-dlp's answer")?;
     let info = options_from(&info, tools.can_merge());
@@ -556,11 +572,16 @@ pub struct Job<'a> {
 pub async fn run(tools: &Tools, job: Job<'_>, progress: Arc<Progress>) -> Result<PathBuf> {
     let yt_dlp = tools.yt_dlp(&job.proxy).await?;
     let needs_ffmpeg = job.code.starts_with("v:") || job.code == "a:mp3";
+    let mut ffmpeg_error = None;
     let ffmpeg = if needs_ffmpeg || job.code == "a:m4a" {
-        tools.ffmpeg(&job.proxy).await.unwrap_or_else(|e| {
-            warn!("ffmpeg: {e:#}");
-            None
-        })
+        match tools.ffmpeg(&job.proxy).await {
+            Ok(dir) => dir,
+            Err(e) => {
+                warn!("ffmpeg: {e:#}");
+                ffmpeg_error = Some(format!("{e:#}"));
+                None
+            }
+        }
     } else {
         None
     };
@@ -568,9 +589,9 @@ pub async fn run(tools: &Tools, job: Job<'_>, progress: Arc<Progress>) -> Result
         Some((s, e)) => (s, e),
         None => (job.file_name, "mp4"),
     };
-    let deno = tools.deno(&job.proxy, needs_js(job.url)).await;
+    let (deno, missing) = js_runtime(tools, &job.proxy, job.url).await;
     let mut cmd = command(&yt_dlp);
-    common_args(&mut cmd, &job.proxy, job.headers);
+    common_args(&mut cmd, &job.proxy, forwarded_headers(job.url, job.headers));
     js_args(&mut cmd, deno.as_deref());
     let (kind, arg) = job.code.split_once(':').context("bad quality code")?;
     let height_cap = |h: &str| {
@@ -668,7 +689,12 @@ pub async fn run(tools: &Tools, job: Job<'_>, progress: Arc<Progress>) -> Result
     let status = child.wait().await?;
     let stderr = errors.await.unwrap_or_default();
     if !status.success() {
-        bail!("{}", last_error(&stderr));
+        // Say what was missing: that is usually why the site's formats were not there.
+        let ffmpeg_note = match (&ffmpeg_error, needs_ffmpeg) {
+            (Some(e), true) => format!(" (ffmpeg, needed to join video and audio, could not be downloaded: {e})"),
+            _ => String::new(),
+        };
+        bail!("{}{missing}{ffmpeg_note}", last_error(&stderr));
     }
     let path = final_path.unwrap_or_else(|| job.dir.join(format!("{stem}.{ext}")));
     let size = std::fs::metadata(&path).map(|m| m.len()).ok();
@@ -717,6 +743,23 @@ mod tests {
         let dest = dir.path().join(exe("deno"));
         unpack_one(&zip_path, &exe("deno"), &dest).unwrap();
         assert_eq!(std::fs::read(&dest).unwrap(), b"runtime");
+    }
+
+    #[test]
+    fn browser_cookies_are_not_given_to_youtube() {
+        let h = vec![
+            ("Cookie".to_string(), "SID=1".to_string()),
+            ("User-Agent".to_string(), "Mozilla".to_string()),
+            ("Referer".to_string(), "https://www.youtube.com/".to_string()),
+        ];
+        let names = |url| {
+            forwarded_headers(url, &h)
+                .iter()
+                .map(|(k, _)| k.clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(names("https://www.youtube.com/watch?v=x"), ["Referer"]);
+        assert_eq!(names("https://example.com/video"), ["Cookie", "User-Agent", "Referer"]);
     }
 
     #[test]
