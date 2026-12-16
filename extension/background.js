@@ -1,20 +1,21 @@
 // Libre Downloader browser extension: hands downloads to the desktop app
 // through the native messaging host (`ld-native-host`).
 
+import { ext } from "./api.js";
 import { HOST, loadSettings, shouldCapture } from "./settings.js";
 
-const t = (key, ...subs) => chrome.i18n.getMessage(key, subs) || key;
+const t = (key, ...subs) => ext.i18n.getMessage(key, subs) || key;
 
 /** URLs we gave back to the browser after a failure; don't catch them again. */
 const giveBack = new Set();
 
 function send(msg) {
-  return chrome.runtime.sendNativeMessage(HOST, msg);
+  return ext.runtime.sendNativeMessage(HOST, msg);
 }
 
 async function cookieHeader(url) {
   try {
-    const list = await chrome.cookies.getAll({ url });
+    const list = await ext.cookies.getAll({ url });
     return list.map((c) => `${c.name}=${c.value}`).join("; ") || undefined;
   } catch {
     return undefined;
@@ -43,7 +44,7 @@ async function handOver(url, { referrer, fileName, mediaFormat, type = "add" } =
 }
 
 function notify(title, message) {
-  chrome.notifications.create({ type: "basic", iconUrl: "icons/icon128.png", title, message });
+  ext.notifications.create({ type: "basic", iconUrl: "icons/icon128.png", title, message });
 }
 
 const baseName = (p) => String(p || "").split(/[\\/]/).pop();
@@ -51,44 +52,61 @@ const baseName = (p) => String(p || "").split(/[\\/]/).pop();
 async function take(item) {
   const url = item.finalUrl || item.url;
   // Stop the browser's own copy first so the file isn't fetched twice.
-  await chrome.downloads.cancel(item.id).catch(() => {});
-  await chrome.downloads.erase({ id: item.id }).catch(() => {});
+  await ext.downloads.cancel(item.id).catch(() => {});
+  await ext.downloads.erase({ id: item.id }).catch(() => {});
   try {
     // The app opens a window for the download, so no notification on success.
     await handOver(url, { referrer: item.referrer, fileName: baseName(item.filename) });
   } catch (e) {
     // Never lose a download: give it back to the browser.
     giveBack.add(url);
-    chrome.downloads.download({ url }).catch(() => {});
+    ext.downloads.download({ url }).catch(() => {});
     notify(t("failedTitle"), e.message);
   }
 }
 
-chrome.downloads.onDeterminingFilename.addListener((item, suggest) => {
+/** Downloads we started ourselves, or gave back after a failure, stay in the browser. */
+function ours(item) {
   const url = item.finalUrl || item.url;
-  if (item.byExtensionId === chrome.runtime.id || giveBack.has(url)) {
+  if (item.byExtensionId === ext.runtime.id || giveBack.has(url)) {
     giveBack.delete(url);
-    suggest();
-    return;
+    return true;
   }
-  loadSettings().then((s) => {
-    // A taken download is cancelled, so it needs no filename.
-    if (shouldCapture(item, s)) take(item);
-    else suggest();
+  return false;
+}
+
+if (ext.downloads.onDeterminingFilename) {
+  // Chrome, Edge, Brave: decide before the browser picks a file name.
+  ext.downloads.onDeterminingFilename.addListener((item, suggest) => {
+    if (ours(item)) {
+      suggest();
+      return;
+    }
+    loadSettings().then((s) => {
+      // A taken download is cancelled, so it needs no filename.
+      if (shouldCapture(item, s)) take(item);
+      else suggest();
+    });
+    return true; // answering asynchronously
   });
-  return true; // answering asynchronously
-});
+} else {
+  // Firefox has no onDeterminingFilename: take the download as soon as it starts.
+  ext.downloads.onCreated.addListener(async (item) => {
+    if (ours(item)) return;
+    if (shouldCapture(item, await loadSettings())) take(item);
+  });
+}
 
 // Right-click menu on links and media.
-chrome.runtime.onInstalled.addListener(() => {
-  chrome.contextMenus.create({
+ext.runtime.onInstalled.addListener(() => {
+  ext.contextMenus.create({
     id: "ld-download",
     title: t("menuDownload"),
     contexts: ["link", "video", "audio"],
   });
 });
 
-chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+ext.contextMenus.onClicked.addListener(async (info, tab) => {
   if (info.menuItemId !== "ld-download") return;
   const url = info.linkUrl || info.srcUrl;
   if (!url) return;
@@ -100,7 +118,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 });
 
 // The video button (video.js) asks for qualities and sends the chosen one.
-chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+ext.runtime.onMessage.addListener((msg, sender, reply) => {
   if (!sender.tab || !/^https?:/i.test(msg?.url || "")) return;
   const page = sender.tab.url;
   let job;
@@ -118,11 +136,11 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
 // Badge shows when capturing is switched off.
 async function refreshBadge() {
   const s = await loadSettings();
-  chrome.action.setBadgeText({ text: s.enabled ? "" : t("badgeOff") });
-  chrome.action.setBadgeBackgroundColor({ color: "#8a94a6" });
+  ext.action.setBadgeText({ text: s.enabled ? "" : t("badgeOff") });
+  ext.action.setBadgeBackgroundColor({ color: "#8a94a6" });
 }
-chrome.storage.onChanged.addListener(refreshBadge);
-chrome.runtime.onStartup.addListener(refreshBadge);
+ext.storage.onChanged.addListener(refreshBadge);
+ext.runtime.onStartup.addListener(refreshBadge);
 refreshBadge();
 
 // After the app updates, it copies the new extension files over the folder the
@@ -130,16 +148,16 @@ refreshBadge();
 // reloaded, so reload once when the app's version differs from ours.
 async function followAppVersion() {
   try {
-    const self = await chrome.management.getSelf();
+    const self = await ext.management.getSelf();
     if (self.installType !== "development") return; // store installs update themselves
     const reply = await send({ type: "ping" });
-    const mine = chrome.runtime.getManifest().version;
+    const mine = ext.runtime.getManifest().version;
     if (!reply?.ok || !reply.version || reply.version === mine) return;
     // Once per app version: if the files haven't changed yet, don't loop.
-    const { reloadedFor } = await chrome.storage.local.get("reloadedFor");
+    const { reloadedFor } = await ext.storage.local.get("reloadedFor");
     if (reloadedFor === reply.version) return;
-    await chrome.storage.local.set({ reloadedFor: reply.version });
-    chrome.runtime.reload();
+    await ext.storage.local.set({ reloadedFor: reply.version });
+    ext.runtime.reload();
   } catch {
     // No app installed or not reachable: nothing to follow.
   }

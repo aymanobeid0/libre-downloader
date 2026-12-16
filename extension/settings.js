@@ -1,5 +1,7 @@
 // Capture rules, shared by the background worker and the popup.
 
+import { ext } from "./api.js";
+
 export const HOST = "org.libredownloader.host";
 
 export const DEFAULTS = {
@@ -16,11 +18,11 @@ export const DEFAULTS = {
 };
 
 export async function loadSettings() {
-  return { ...DEFAULTS, ...(await chrome.storage.local.get(DEFAULTS)) };
+  return { ...DEFAULTS, ...(await ext.storage.local.get(DEFAULTS)) };
 }
 
 export function saveSettings(patch) {
-  return chrome.storage.local.set(patch);
+  return ext.storage.local.set(patch);
 }
 
 /** "zip, .RAR  7z" -> Set {"zip","rar","7z"} */

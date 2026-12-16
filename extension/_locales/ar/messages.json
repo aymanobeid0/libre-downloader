@@ -83,5 +83,11 @@
   },
   "videoAny": {
     "message": "فيديو"
+  },
+  "accessNeeded": {
+    "message": "Libre Downloader يحتاج صلاحية الوصول للمواقع حتى يلتقط التحميلات ويُظهر زر الفيديو."
+  },
+  "grantAccess": {
+    "message": "السماح على كل المواقع"
   }
 }

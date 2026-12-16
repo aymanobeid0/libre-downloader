@@ -237,6 +237,9 @@ export function SettingsPage() {
   );
 }
 
+/** The Firefox add-on (signed by Mozilla) is attached to every release. */
+const RELEASES = "https://github.com/aymanobeid0/libre-downloader/releases/latest";
+
 function ExtensionCard() {
   const { t } = useTranslation();
   const [dir, setDir] = useState("");
@@ -261,10 +264,7 @@ function ExtensionCard() {
         {dir}
       </code>
       <div className="row-actions">
-        <button
-          type="button"
-          onClick={() => navigator.clipboard.writeText(dir).then(() => toast(t("ext.copied")))}
-        >
+        <button type="button" onClick={() => navigator.clipboard.writeText(dir).then(() => toast(t("ext.copied")))}>
           {t("ext.copy")}
         </button>
         <button type="button" onClick={() => import("@tauri-apps/plugin-opener").then((o) => o.openPath(dir))}>
@@ -272,6 +272,12 @@ function ExtensionCard() {
         </button>
       </div>
       <p className="muted small">{t("ext.auto")}</p>
+      <p className="small">{t("ext.firefox")}</p>
+      <div className="row-actions">
+        <button type="button" onClick={() => import("@tauri-apps/plugin-opener").then((o) => o.openUrl(RELEASES))}>
+          {t("ext.firefoxGet")}
+        </button>
+      </div>
     </section>
   );
 }

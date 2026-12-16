@@ -181,18 +181,34 @@ pub fn run() {
                 tray = tray.icon(icon.clone());
             }
             tray.build(app)?;
-            // Keep the browser extension's helper registered (cheap, per user, no admin).
-            let _ = local::spawn_sibling("ld-native-host", "LD_NATIVE_HOST", &["install"]);
+            // Keep the browser extension's helper registered (cheap, per user, no
+            // admin), and the extension in the data folder up to date.
+            let mut args = vec!["install".to_owned()];
+            if let Ok(dir) = app.path().resource_dir() {
+                args.extend([
+                    "--extension".to_owned(),
+                    dir.join("extension").to_string_lossy().into_owned(),
+                ]);
+            }
+            let args: Vec<&str> = args.iter().map(String::as_str).collect();
+            let _ = local::spawn_sibling("ld-native-host", "LD_NATIVE_HOST", &args);
             app.manage(TrayItems { show, quit, quit_stop });
             Ok(())
         })
         .build(tauri::generate_context!())
         .expect("error while running Libre Downloader")
-        .run(|_app, event| {
+        .run(|app, event| match event {
             // Closing the last window leaves the app in the tray (downloads keep
             // going); only the tray's Quit entries, which pass an exit code, end it.
-            if let RunEvent::ExitRequested { code: None, api, .. } = event {
-                api.prevent_exit();
+            RunEvent::ExitRequested { code: None, api, .. } => api.prevent_exit(),
+            // macOS: clicking the Dock icon with no window open.
+            #[cfg(target_os = "macos")]
+            RunEvent::Reopen {
+                has_visible_windows: false,
+                ..
+            } => show_main(app),
+            _ => {
+                let _ = app;
             }
         });
 }

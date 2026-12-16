@@ -1,16 +1,16 @@
 # Libre Downloader
 
-A free, open-source download manager for the desktop, written in Rust.
-Windows first, then Linux and macOS.
+A free, open-source download manager for the desktop, written in Rust, for
+Windows, Linux and macOS.
 
-مدير تحميلات حر ومفتوح المصدر لسطح المكتب، مكتوب بلغة Rust. ويندوز أولاً، ثم لينكس وماك.
+مدير تحميلات حر ومفتوح المصدر لسطح المكتب، مكتوب بلغة Rust، لويندوز ولينكس وماك.
 
 ## Features (planned) · الميزات المخططة
 
 - Multi-connection segmented downloads with dynamic splitting · تحميل متوازي متعدد الأجزاء
 - Resume after network loss, crash or reboot · استئناف بعد الانقطاع أو إعادة التشغيل
 - Queues, priorities, speed limits, categories, scheduling · طوابير وأولويات وحد سرعة وجدولة
-- Browser integration (Chrome, Edge, Firefox) · تكامل مع المتصفح
+- Browser integration (Chrome, Edge, Brave, Firefox) · تكامل مع المتصفح
 - Checksum verification (SHA-256, MD5) · التحقق من سلامة الملف
 - Bilingual UI: Arabic (RTL) and English · واجهة عربي وإنجليزي
 
@@ -32,20 +32,37 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 Phase 5: a download schedule (time window, days, sleep or shut down when done),
 proxy settings (system, none, or a manual HTTP/SOCKS5 proxy) and `ftp://` links
-with resume. The browser extension (Chrome, Edge, Brave) hands downloads to the
+with resume. The browser extension (Chrome, Edge, Brave, Firefox) hands downloads to the
 desktop app (Tauri + React, Arabic/English with RTL), which runs on the
 background service (`ld-daemon`). Also the `ld` command-line client.
 
 ## Install · التثبيت
 
-Windows: download `LibreDownloader_<version>_x64.msi` (or the `-setup.exe`,
-which needs no admin rights) from
-[Releases](https://github.com/aymanobeid0/libre-downloader/releases). The app
-updates itself: it offers new versions on start and in Settings → About. The
-browser extension: Settings → Browser extension shows the folder to load it
-from (`%APPDATA%\LibreDownloader\extension` on Windows). The app refreshes
-that folder on every start and the extension reloads itself after an update,
-so it is loaded once. It is also a zip in each release. Publishing a version: [docs/RELEASING.md](docs/RELEASING.md).
+From [Releases](https://github.com/aymanobeid0/libre-downloader/releases):
+
+| System | File |
+| --- | --- |
+| Windows 10/11 | `LibreDownloader_<version>_x64.msi`, or `_x64-setup.exe` (no admin rights) |
+| Ubuntu, Debian, Mint | `LibreDownloader_<version>_amd64.deb` (`sudo apt install ./LibreDownloader_*.deb`) |
+| Fedora, openSUSE | `LibreDownloader_<version>_x86_64.rpm` (`sudo dnf install ./LibreDownloader_*.rpm`) |
+| macOS 11+ (Apple silicon and Intel) | `LibreDownloader_<version>_universal.dmg` |
+
+The app updates itself on every system: it offers new versions on start and in
+Settings → About (on Linux it asks for your password to install the package).
+
+**macOS:** the app is not notarized by Apple yet, so the first time macOS says
+it "cannot verify" it. Open it once from System Settings → Privacy & Security
+→ "Open Anyway" (or right-click the app → Open).
+
+**Browser extension.**
+- *Chrome, Edge, Brave:* Settings → Browser extension shows the folder to load
+  it from with "Load unpacked" (`%APPDATA%\LibreDownloader\extension` on
+  Windows). The app refreshes that folder on every start and the extension
+  reloads itself after an update, so it is loaded once.
+- *Firefox:* open `LibreDownloader-firefox-<version>.xpi` from the release in
+  Firefox and accept. It updates itself.
+
+Publishing a version: [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Try it · جرّبه
 
@@ -129,9 +146,9 @@ Hover a video in the browser and click the green **Download** badge to pick a
 quality (1080p, 720p, ... or audio as M4A/MP3); or paste a video page link in
 "Add URL". This uses [yt-dlp](https://github.com/yt-dlp/yt-dlp), which works
 with YouTube and many other sites. The service downloads yt-dlp into its data
-folder (`tools/`) the first time and updates it on each start; on Windows it
-also fetches ffmpeg (about 90 MB, once) to join video and audio. On Linux and
-macOS install ffmpeg yourself (`apt install ffmpeg`, `brew install ffmpeg`).
+folder (`tools/`) the first time and updates it on each start. It also
+fetches ffmpeg once (to join video and audio) unless the system already has
+it, and for YouTube the Deno JavaScript runtime.
 Video downloads pause and resume like any other. The badge can be turned off
 in the extension's popup. (Chrome's web store doesn't allow YouTube
 downloaders, so the extension is loaded unpacked.)
@@ -146,7 +163,7 @@ downloaders, so the extension is loaded unpacked.)
 | `crates/ld-daemon` | Background service: queue, priorities, speed limits, REST + WebSocket API |
 | `crates/ld-cli` | `ld` command-line client |
 | `crates/ld-native-host` | Native messaging host: browser extension → daemon; registers itself with the browsers |
-| `extension/` | Browser extension (Manifest V3) |
+| `extension/` | Browser extension (Manifest V3); `scripts/firefox-extension.mjs` makes the Firefox version |
 | `app/` | Desktop app: React UI (`src/`) and Tauri shell (`src-tauri/`, its own Cargo workspace) |
 | `docs/` | Architecture document |
 

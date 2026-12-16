@@ -207,6 +207,8 @@
     "step3": "Pin it to the toolbar if you like.",
     "copy": "Copy path",
     "copied": "Path copied",
-    "auto": "Load it from this folder once: every update of the app refreshes the extension by itself."
+    "auto": "Load it from this folder once: every update of the app refreshes the extension by itself.",
+    "firefox": "Firefox: download LibreDownloader-firefox-<version>.xpi from the latest release and open it in Firefox. It updates itself.",
+    "firefoxGet": "Get the Firefox add-on"
   }
 }

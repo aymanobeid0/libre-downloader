@@ -81,7 +81,9 @@ fn write_manifest(path: &Path, family: Family, exe: &Path) -> Result<()> {
 }
 
 /// Register for every supported browser. Returns what was done, one line each.
-pub fn install(data: &DataDir) -> Result<Vec<String>> {
+/// `extension` is the extension the app ships (its resource folder on macOS
+/// and Linux); by default the `extension` folder beside this exe (Windows).
+pub fn install(data: &DataDir, extension: Option<PathBuf>) -> Result<Vec<String>> {
     let exe = std::env::current_exe()?.canonicalize()?;
     let exe = strip_verbatim(exe);
     let mut done = Vec::new();
@@ -105,9 +107,9 @@ pub fn install(data: &DataDir) -> Result<Vec<String>> {
         }
     }
 
-    // The extension ships beside this exe; browsers load it from our data
-    // folder, which updates the files in place and never goes away.
-    if let Some(shipped) = exe.parent().map(|d| d.join("extension"))
+    // Browsers load the shipped extension from our data folder, which is
+    // updated in place and never goes away.
+    if let Some(shipped) = extension.or_else(|| exe.parent().map(|d| d.join("extension")))
         && shipped.join("manifest.json").is_file()
     {
         let dest = data.extension_dir();
