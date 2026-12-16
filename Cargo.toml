@@ -39,5 +39,4 @@ zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [profile.release]
 lto = "thin"
-codegen-units = 1
 strip = true
