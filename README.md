@@ -2,8 +2,7 @@
   <img src="app/src-tauri/icons/128x128.png" alt="Libre Downloader" width="72" />
   <h1>Libre Downloader</h1>
   <p>
-    <strong>A fast, free, open-source download manager for Windows, Linux, and macOS — built with Rust and Tauri.</strong><br />
-    مدير تحميلات سريع، حر ومفتوح المصدر لويندوز ولينكس وماك — مبني بلغة Rust وTauri.
+    <strong>A fast, free, open-source download manager for Windows, Linux, and macOS — built with Rust and Tauri.</strong>
   </p>
   <p>
     <a href="https://github.com/aymanobeid0/libre-downloader/releases/latest">
@@ -15,6 +14,9 @@
     <img src="https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20macOS-informational?style=flat-square" alt="Platforms" />
     <img src="https://img.shields.io/badge/built%20with-Rust%20%2B%20Tauri%202-orange?style=flat-square" alt="Built with Rust + Tauri 2" />
   </p>
+  <p>
+    <strong>English</strong> · <a href="README.ar.md">العربية</a>
+  </p>
 </div>
 
 <p align="center">
@@ -23,23 +25,23 @@
 
 ---
 
-## Features · الميزات
+## Features
 
-- **Multi-connection segmented downloads** with dynamic splitting · تحميل متوازي متعدد الأجزاء مع تقسيم ديناميكي
-- **Reliable resume** after network loss, crash, or reboot · استئناف حقيقي بعد الانقطاع أو إعادة التشغيل
-- **Expired link refresh** without losing already downloaded progress · تجديد الروابط المنتهية مع الحفاظ على ما تم تحميله
-- **Queues, priorities, speed limits, and categories** · طوابير وأولويات وحد سرعة وتصنيفات تلقائية
-- **Download scheduling** (time window, weekdays, sleep or shut down when done) · جدولة التحميل مع السكون أو الإطفاء التلقائي
-- **Browser integration** for Chrome, Edge, Brave, and Firefox (with cookies & referer forwarding) · تكامل مع المتصفحات
-- **One-click video & audio downloads** from web pages via auto-managed `yt-dlp`, `ffmpeg`, and `Deno` · تحميل الفيديو والصوت بجودات متعددة
-- **HTTP/SOCKS5 proxy** (system, none, or manual) and **`ftp://`** with resume (`REST`) · دعم البروكسي وFTP
-- **Checksum verification** (`SHA-256`, `MD5`) · التحقق من سلامة الملفات
-- **Bilingual UI**: native English and Arabic (full **RTL**) with Light & Dark themes · واجهة عربية أصلية (RTL) وإنجليزية
-- **Lightweight architecture**: Rust background daemon (`ld-daemon`), Tauri 2 desktop UI, and `ld` CLI · معمارية خفيفة مع خدمة خلفية وواجهة أوامر
+- **Multi-connection segmented downloads** with dynamic splitting
+- **Reliable resume** after network loss, crash, or reboot
+- **Expired link refresh** without losing already downloaded progress
+- **Queues, priorities, speed limits, and categories**
+- **Download scheduling** (time window, weekdays, sleep or shut down when done)
+- **Browser integration** for Chrome, Edge, Brave, and Firefox (with cookies & referer forwarding)
+- **One-click video & audio downloads** from web pages via auto-managed `yt-dlp`, `ffmpeg`, and `Deno`
+- **HTTP/SOCKS5 proxy** (system, none, or manual) and **`ftp://`** with resume (`REST`)
+- **Checksum verification** (`SHA-256`, `MD5`)
+- **Bilingual UI**: native English and Arabic (full **RTL**) with Light & Dark themes
+- **Lightweight architecture**: Rust background daemon (`ld-daemon`), Tauri 2 desktop UI, and `ld` CLI
 
 ---
 
-## Screenshots · لقطات الشاشة
+## Screenshots
 
 <table>
   <tr>
@@ -62,7 +64,7 @@
 
 ---
 
-## Install · التثبيت
+## Install
 
 Download the latest installer for your system from [Releases](https://github.com/aymanobeid0/libre-downloader/releases):
 
@@ -77,7 +79,7 @@ The app updates itself on every system: it checks for new versions on start and 
 
 > **macOS note:** The app is not notarized by Apple yet, so on first launch macOS may say it "cannot verify" it. Open it once via **System Settings → Privacy & Security → Open Anyway** (or right-click the app → **Open**).
 
-### Browser extension · إضافة المتصفح
+### Browser extension
 
 - **Chrome, Edge, Brave:** Open **Settings → Browser extension** in the app to see the folder path (`%APPDATA%\LibreDownloader\extension` on Windows), then load it once in `chrome://extensions` with **Developer mode** → **Load unpacked**. The app keeps that folder updated on every start and the extension reloads itself after updates.
 - **Firefox:** Open `LibreDownloader-firefox-<version>.xpi` from the release in Firefox and accept. It updates itself automatically.
@@ -86,7 +88,7 @@ Publishing a release: see [docs/RELEASING.md](docs/RELEASING.md).
 
 ---
 
-## Videos · الفيديو
+## Videos
 
 Hover a video in the browser and click the green **Download** badge to pick a quality (`1080p`, `720p`, ... or audio as `M4A`/`MP3`), or paste a video page link in **Add URL**.
 
@@ -96,7 +98,7 @@ Video downloads pause and resume like any other. The badge can be turned off in 
 
 ---
 
-## Schedule, Proxy & FTP · الجدولة والبروكسي وFTP
+## Schedule, Proxy & FTP
 
 All three are configurable from the app's **Settings** page (or `config.toml` in the data folder):
 
@@ -106,7 +108,7 @@ All three are configurable from the app's **Settings** page (or `config.toml` in
 
 ---
 
-## CLI & Background Service · سطر الأوامر والخدمة الخلفية
+## CLI & Background Service
 
 ```sh
 cargo build --release
@@ -116,9 +118,8 @@ cargo build --release
 ```
 
 Press `Ctrl+C` to pause; run the same command again to resume.
-اضغط `Ctrl+C` للإيقاف المؤقت، وشغّل نفس الأمر مرة ثانية للاستئناف.
 
-### With `ld-daemon` · مع الخدمة الخلفية
+### With `ld-daemon`
 
 ```sh
 ./target/release/ld-daemon            # keep it running (Ctrl+C stops it; downloads resume next start)
@@ -134,7 +135,7 @@ Settings live in `config.toml` in the data folder (`%APPDATA%\LibreDownloader` o
 
 ---
 
-## Build from Source · البناء من المصدر
+## Build from Source
 
 Needs **Node.js 22+** and **Rust** (1.88+). On Linux, also install the WebKitGTK 4.1 development packages.
 
@@ -158,7 +159,7 @@ Downloads of matching file types (default: archives, programs, video, audio, PDF
 
 ---
 
-## Architecture · المعمارية
+## Architecture
 
 A background service (`ld-daemon`) owns all downloads; the Tauri desktop app, the CLI, and the browser extension are clients of its local API. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
